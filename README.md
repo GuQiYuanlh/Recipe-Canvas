@@ -13,4 +13,4 @@
 
 [0.6.0 说明](docs/recipe-canvas/RELEASE-NOTES.md) · [模块边界](docs/recipe-canvas/ARCHITECTURE.md) · [MMCR 可视化方案](docs/recipe-canvas/MMCR-VISUAL-EDITING.md)
 
-源码按 [GPL-3.0-only](LICENSE) 分发。
+配方画布按 [GPL-3.0-only](LICENSE) 分发。JAR 的 `META-INF/` 目录包含许可证正文和项目声明。发布构建的清单中，`Implementation-URL` 指向对应的源码提交。Gradle Wrapper 采用 Apache-2.0，许可正文随 Wrapper JAR 提供。

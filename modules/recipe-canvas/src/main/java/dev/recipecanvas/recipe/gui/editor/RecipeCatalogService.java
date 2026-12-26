@@ -11,7 +11,6 @@ import net.neoforged.fml.loading.FMLPaths;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,7 +18,7 @@ import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 
 final class RecipeCatalogService {
-    record Result(List<RecipeSource> sources, RecipeDocuments.SourceCatalog catalog, String warning) {}
+    record Result(List<RecipeSource> sources, RecipeDocuments.SourceCatalog catalog) {}
     private record FileIndex(RecipeSource source, RecipeDocuments.SourceCatalog catalog) {}
     private ClientPacketListener connection;
     private long version = -1;
@@ -61,18 +60,9 @@ final class RecipeCatalogService {
             }
         }, Thread::startVirtualThread).thenApplyAsync(sources -> {
             if (request != generation || connection != client.getConnection() || outdated()) throw new CancellationException();
-            if (cached != null && cached.warning() == null && cached.sources().equals(sources)) return cached;
+            if (cached != null && cached.sources().equals(sources)) return cached;
             return index(sources);
-        }, client).thenApplyAsync(result -> {
-            if (request != generation || outdated()) throw new CancellationException();
-            if (result == cached) return result;
-            try {
-                result.catalog().writeDiagnostics(game);
-                return result;
-            } catch (IOException | RuntimeException failure) {
-                return new Result(result.sources(), result.catalog(), "无法保存配方诊断 · " + failure.getMessage());
-            }
-        }, Thread::startVirtualThread);
+        }, client);
         return pending;
     }
 
@@ -80,16 +70,14 @@ final class RecipeCatalogService {
         var registry = Platform.getFrozenRegistry();
         var next = new LinkedHashMap<Path, FileIndex>();
         var entries = new LinkedHashMap<Path, List<RecipeDocuments.CatalogEntry>>();
-        var problems = new ArrayList<String>();
         for (var source : sources) {
             var file = files.get(source.path());
             if (file == null || file.source() != source)
                 file = new FileIndex(source, RecipeDocuments.catalogSources(List.of(source), registry));
             next.put(source.path(), file);
             entries.putAll(file.catalog().entries());
-            problems.addAll(file.catalog().problems());
         }
         files = next;
-        return new Result(sources, new RecipeDocuments.SourceCatalog(entries, problems, sources), null);
+        return new Result(sources, new RecipeDocuments.SourceCatalog(entries, sources));
     }
 }

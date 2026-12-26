@@ -114,6 +114,5 @@ public final class KubeJsCraftingEditor implements RecipeAdapter, RecipeImportHa
             content.addChild(switchField("recipe_canvas.kubejs.mirror", data.mirror, value -> data.mirror = value));
         }
 
-        @Override public void buildRemainderProperties(UIElement content) {}
     }
 }

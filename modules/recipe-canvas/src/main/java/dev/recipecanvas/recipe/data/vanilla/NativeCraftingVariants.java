@@ -3,7 +3,6 @@ package dev.recipecanvas.recipe.data.vanilla;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.lowdragmc.lowdraglib2.Platform;
-import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.registry.annotation.LDLRegister;
 import com.mojang.serialization.JsonOps;
 import dev.recipecanvas.recipe.RecipeAdapter;
@@ -169,7 +168,6 @@ public final class NativeCraftingVariants implements RecipeAdapter, RecipeImport
 
     public static final class ShapedCanvas extends ShapedCraftingCanvas {
         public ShapedCanvas(NavigationView navigation, RecipeEntry entry) { super(navigation, entry); }
-        @Override public void buildRemainderProperties(UIElement content) {}
     }
 
     public static final class ShapelessCanvas extends ShapelessCraftingCanvas {

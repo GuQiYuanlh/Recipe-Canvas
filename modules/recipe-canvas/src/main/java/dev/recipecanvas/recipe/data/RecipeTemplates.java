@@ -43,7 +43,7 @@ public final class RecipeTemplates {
         if (type.dataClass() != StationRecipes.Document.class) return false;
         return switch (type.id().toString()) {
             case "minecraft:stonecutting", "minecraft:smelting", "minecraft:campfire_cooking",
-                 "minecraft:smoking", "minecraft:blasting", "recipe_canvas:anvil", "recipe_canvas:brewing" -> false;
+                 "minecraft:smoking", "minecraft:blasting" -> false;
             default -> true;
         };
     }

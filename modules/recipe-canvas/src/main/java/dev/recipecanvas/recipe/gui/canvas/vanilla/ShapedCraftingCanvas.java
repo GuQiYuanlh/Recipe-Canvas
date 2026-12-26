@@ -32,23 +32,5 @@ public class ShapedCraftingCanvas extends RecipeCanvas<ShapedCraftingRecipeData>
             selector("配方书分类",List.of(net.minecraft.world.item.crafting.CraftingBookCategory.values()),
                     model.getCategory(),k->Component.literal(k.getSerializedName()),model::setCategory));
         panel.addChild(switchField("显示解锁提示",model.getShowNotification(),model::setShowNotification));
-        buildRemainderProperties(panel);
-    }
-    public void buildRemainderProperties(UIElement panel) {
-        for(int i=0;i<9;i++) {
-            if(getVisualIngredient(i).isEmpty()) continue;
-            int index=i;
-            var rules=getData().getRemainders();
-            var rule=i<rules.size()?rules.get(i):new CraftingRemainderRule();
-            panel.addChild(selector("第 "+(i+1)+" 格返还",List.of(CraftingRemainderRule.Mode.values()),rule.getMode(),
-                mode->Component.literal(switch(mode){case DEFAULT->"默认";case RETURN->"保留原物";case CONSUME->"消耗";case REPLACE->"指定物品";}),
-                mode->{
-                    while(rules.size()<=index) rules.add(new CraftingRemainderRule());
-                    rules.set(index,rule.setMode(mode));
-                    reloadProperties();
-                }));
-            if(rule.getMode()==CraftingRemainderRule.Mode.REPLACE)
-                panel.addChild(PropertiesView.createItemStackConfigurator("返还物品",rule::getItem,rule::setItem));
-        }
     }
 }

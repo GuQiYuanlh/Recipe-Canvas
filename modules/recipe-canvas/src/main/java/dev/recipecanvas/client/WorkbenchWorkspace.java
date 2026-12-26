@@ -25,11 +25,10 @@ public final class WorkbenchWorkspace {
         var scroller = new ScrollerView();
         scroller.layout(layout -> layout.widthPercent(100).flex(1).minHeight(0).minWidth(0));
         scroller.style(style -> style.backgroundTexture(IGuiTexture.EMPTY));
-        scroller.viewPort.style(style -> style.backgroundTexture(IGuiTexture.EMPTY));
-        scroller.viewPort.layout(layout -> layout.paddingAll(0));
-        scroller.verticalScroller.headButton.setDisplay(false);
-        scroller.verticalScroller.tailButton.setDisplay(false);
-        scroller.horizontalScroller.setDisplay(false);
+        scroller.viewPort.layout(layout -> layout.minWidth(0).paddingAll(0));
+        var bar = scroller.verticalScroller;
+        bar.headButton.setDisplay(false);
+        bar.tailButton.setDisplay(false);
         scroller.addScrollViewChild(content);
         return scroller;
     }

@@ -63,13 +63,14 @@ public final class CucumberCraftingEditor implements RecipeAdapter, RecipeImport
         var recipe = holder.value();
         var type = BuiltInRegistries.RECIPE_SERIALIZER.getKey(recipe.getSerializer());
         var base = RecipeImporter.VANILLA_HANDLER.tryImport(holder, provider).entry();
+        var target = RecipeImporter.baseEntry(holder.id(), type);
         var nativeJson = Recipe.CODEC.encodeStart(RegistryOps.create(JsonOps.INSTANCE, provider), recipe).getOrThrow().getAsJsonObject();
         if (SHAPELESS_TAG.equals(type)) {
             ShapelessCraftingRecipeData common = base.getData();
             var data = new ShapelessTagData();
             data.setCategory(common.getCategory()).setGroup(common.getGroup()).setIngredients(common.getIngredients()).setResult(common.getResult());
             data.output.read(nativeJson.getAsJsonObject("result"));
-            return RecipeImporter.success(RecipeImporter.baseEntry(holder.id(), type).setData(data));
+            return RecipeImporter.success(target.setData(data));
         }
         ShapedCraftingRecipeData common = base.getData();
         var data = new ShapedData();
@@ -79,7 +80,7 @@ public final class CucumberCraftingEditor implements RecipeAdapter, RecipeImport
         if (TRANSFER_COMPONENTS.equals(type)) data.transferSlot = nativeJson.get("transfer_slot").getAsInt();
         if (TRANSFER_DAMAGE.equals(type)) data.transferComponents = nativeJson.has("transfer_components")
                 && nativeJson.get("transfer_components").getAsBoolean();
-        return RecipeImporter.success(RecipeImporter.baseEntry(holder.id(), type).setData(data));
+        return RecipeImporter.success(target.setData(data));
     }
 
     private static ResourceLocation id(String path) { return ResourceLocation.fromNamespaceAndPath("cucumber", path); }
@@ -186,7 +187,6 @@ public final class CucumberCraftingEditor implements RecipeAdapter, RecipeImport
             else super.buildResultProperties(content);
         }
 
-        @Override public void buildRemainderProperties(UIElement content) {}
     }
 
     public static final class ShapelessTagCanvas extends ShapelessCraftingCanvas {

@@ -506,13 +506,8 @@ public final class AnvilWorldEditor implements RecipeAdapter, RecipeImportHandle
             Consumer<BlockState> write = value -> owner.add(key, BlockState.CODEC.encodeStart(ops(), value).getOrThrow());
             return blockSlot(title, before.getBlock(), selected -> write.accept(selected.defaultBlockState()), content -> {
                 content.addChild(PropertiesView.createBlockConfigurator(title, before::getBlock, block -> { write.accept(block.defaultBlockState()); refresh(); }));
-                for (var property : before.getProperties()) stateProperty(content, before, property, changed -> { write.accept(changed); refresh(); });
+                RecipeCanvas.blockStateFields(content, before, changed -> { write.accept(changed); refresh(); });
             });
-        }
-
-        private static <T extends Comparable<T>> void stateProperty(UIElement content, BlockState state, Property<T> property, Consumer<BlockState> write) {
-            content.addChild(selector(property.getName(), List.copyOf(property.getPossibleValues()), state.getValue(property),
-                    value -> Component.literal(property.getName(value)), value -> write.accept(state.setValue(property, value))));
         }
 
         private UIElement chanceBlockSlot(String title, JsonObject result) {

@@ -7,8 +7,21 @@ version = "0.6.0"
 base.archivesName = "recipe-canvas"
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
-apply from: rootProject.file("gradle/workbench-dependencies.gradle")
+def sourceRoot = projectDir.parentFile.parentFile
+apply from: new File(sourceRoot, "gradle/workbench-dependencies.gradle")
 
+tasks.named("jar") {
+    from([new File(sourceRoot, "LICENSE"), new File(sourceRoot, "NOTICE")]) {
+        into "META-INF"
+    }
+    def repo = "https://github.com/GuQiYuanlh/Recipe-Canvas"
+    def revision = providers.gradleProperty("sourceRevision").orNull
+    if (revision != null && !(revision ==~ /[0-9a-f]{40}/)) {
+        throw new GradleException("sourceRevision must be a full Git commit ID")
+    }
+    manifest.attributes("Implementation-URL": revision ? "${repo}/tree/${revision}" : repo,
+                        "SPDX-License-Identifier": "GPL-3.0-only")
+}
 
 dependencies {
     compileOnly files(workbenchDependencies("workbench"))

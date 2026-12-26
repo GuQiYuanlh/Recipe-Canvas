@@ -38,11 +38,9 @@ import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.Property;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Consumer;
 
 @LDLRegister(registry = RecipeAdapter.ID, name = "productivebees_environment", modID = "productivebees")
 public final class BeeEnvironmentEditor implements RecipeAdapter, RecipeImportHandler {
@@ -299,17 +297,12 @@ public final class BeeEnvironmentEditor implements RecipeAdapter, RecipeImportHa
             extraItemSlots[key.equals("from") ? 0 : 1].setItem(new ItemStack(state.getBlock()), false);
         }
 
-        private static <T extends Comparable<T>> void addStateProperty(UIElement content, BlockState state, Property<T> property, Consumer<BlockState> update) {
-            content.addChild(selector(property.getName(), List.copyOf(property.getPossibleValues()), state.getValue(property),
-                    value -> Component.literal(property.getName(value)), value -> update.accept(state.setValue(property, value))));
-        }
-
         @Override public void buildExtraItemProperties(UIElement content) {
             var key = selectedSlotIndex() == 0 ? "from" : "to";
             var state = state(key);
             content.addChild(PropertiesView.createBlockConfigurator(key.equals("from") ? "作用方块" : "转换方块", state::getBlock,
                     block -> writeState(key, block.defaultBlockState())));
-            for (var property : state.getProperties()) addStateProperty(content, state, property, changed -> writeState(key, changed));
+            blockStateFields(content, state, changed -> writeState(key, changed));
         }
 
         @Override public void buildRecipeProperties(UIElement content) {

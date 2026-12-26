@@ -23,3 +23,7 @@ LDLib2、JEI 和 AE2 在本地缺失时可使用清单中锁定的 Modrinth Mave
 ## 源码布局
 
 `src/main` 是运行时代码和资源。源码仓库仅收录 `src/main`，正式 JAR 只打包主源码集的编译结果和资源。
+
+## 发布构建
+
+从干净的发布提交构建时，在上面的 Gradle 命令中追加 `-PsourceRevision=<完整提交哈希>`。构建后检查 `META-INF/LICENSE`、`META-INF/NOTICE` 和清单中的 `Implementation-URL`。分发 JAR 时，在同一下载页提供对应提交的完整源码链接或源码包。

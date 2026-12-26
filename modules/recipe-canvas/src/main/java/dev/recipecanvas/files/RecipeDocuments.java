@@ -24,7 +24,6 @@ import java.io.*;
 import java.nio.file.Path;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
-import java.nio.file.StandardOpenOption;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 
@@ -429,20 +428,14 @@ public final class RecipeDocuments {
 
     public static final class SourceCatalog {
         private final Map<Path, List<CatalogEntry>> entries;
-        private final List<String> problems;
         private final Map<Path, Map<Integer, CatalogEntry>> byIndex = new HashMap<>();
         private final List<ResearchGraph.Node> research = new ArrayList<>();
         private final Set<String> known = new HashSet<>();
         private record Location(RecipeSource source, int index) {}
         private final Map<String, List<Location>> locations = new HashMap<>();
 
-        public SourceCatalog(Map<Path, List<CatalogEntry>> entries, List<String> problems) {
-            this(entries, problems, List.of());
-        }
-
-        public SourceCatalog(Map<Path, List<CatalogEntry>> entries, List<String> problems, List<RecipeSource> sources) {
+        public SourceCatalog(Map<Path, List<CatalogEntry>> entries, List<RecipeSource> sources) {
             this.entries = Map.copyOf(entries);
-            this.problems = List.copyOf(problems);
             for (var source : sources) {
                 for (int index = 0; index < source.entries().size(); index++) {
                     var row = source.entries().get(index);
@@ -464,7 +457,6 @@ public final class RecipeDocuments {
         }
 
         public Map<Path, List<CatalogEntry>> entries() { return entries; }
-        public List<String> problems() { return problems; }
         public Optional<CatalogEntry> entry(Path path, int index) { return Optional.ofNullable(byIndex.getOrDefault(path, Map.of()).get(index)); }
 
         public List<ResearchGraph.Issue> inspectResearch(List<ResearchGraph.Node> nodes, Set<String> removed,
@@ -494,28 +486,16 @@ public final class RecipeDocuments {
             return new RecipeSourceDescriptor(source, index, RecipeCapabilities.resolve(source.entries().get(index), editing, writable),
                     candidate.map(CatalogEntry::identity).orElse(new Identity("", "", "", "")), candidate.map(CatalogEntry::model).orElse(RecipeModel.EMPTY));
         }
-
-        public void writeDiagnostics(Path game) throws IOException {
-            var directory = game.resolve("workbench");
-            Files.createDirectories(directory);
-            Files.write(directory.resolve("recipe-read-diagnostics.txt"), problems, LinkOption.NOFOLLOW_LINKS,
-                    StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE);
-        }
     }
 
     public static SourceCatalog catalogSources(List<RecipeSource> sources, HolderLookup.Provider provider) {
         var catalog = new LinkedHashMap<Path, List<CatalogEntry>>();
-        var problems = new ArrayList<String>();
         for (var source : sources) {
-            if (!source.error().isEmpty()) problems.add(source.path() + "\t文件读取\t" + source.error());
             var entries = new ArrayList<CatalogEntry>();
             for (int index = 0; index < source.entries().size(); index++) {
                 var entry = source.entries().get(index);
                 if (Set.of("mmcr:machine_recipe", "replaceInput", "replaceOutput", "addedRecipes.forEach", "数据包加载条件").contains(entry.type())) continue;
-                if (entry.dynamicContext() || Set.of("forEachRecipe", "originalRecipes.values").contains(entry.type())) {
-                    problems.add(source.path() + ":" + entry.line() + "	动态脚本（可定位）	" + entry.type());
-                    continue;
-                }
+                if (entry.dynamicContext() || Set.of("forEachRecipe", "originalRecipes.values").contains(entry.type())) continue;
                 try {
                     var decoded = decodeSource(source, index, provider).getEntries().getFirst();
                     var compiled = decoded.getOperation() == RecipeOperation.REMOVE ? null : decoded.compile();
@@ -524,20 +504,16 @@ public final class RecipeDocuments {
                     try {
                         model = decoded.model();
                     } catch (RuntimeException invalid) {
-                        problems.add(source.path() + ":" + entry.line() + "\t字段描述失败：" + invalid.getMessage());
                         model = RecipeModel.EMPTY;
                     }
                     entries.add(new CatalogEntry(index, product, decoded, Identity.of(decoded, compiled), model));
                 } catch (RuntimeException failure) {
-                    if (entry.type().equals("remove")) continue;
-                    String detail = Objects.toString(failure.getMessage(), failure.getClass().getSimpleName());
-                    problems.add(source.path() + ":" + entry.line() + "\t" + entry.type() + "\t" + entry.id()
-                            + "\t" + detail.replaceAll("[\\r\\n\\t]+", " "));
+                    // Entries that cannot be decoded remain available through their source file.
                 }
             }
             if (!entries.isEmpty()) catalog.put(source.path(), List.copyOf(entries));
         }
-        return new SourceCatalog(catalog, problems, sources);
+        return new SourceCatalog(catalog, sources);
     }
 
     record SourceRecipe(JsonObject row, int start, int end) {
@@ -1054,7 +1030,7 @@ public final class RecipeDocuments {
     public static RecipeEntry importJson(ResourceLocation id, JsonObject json, HolderLookup.Provider provider) {
         if (!json.has("type")) throw new IllegalArgumentException("缺少原生配方类型，无法无损转换 KubeJS 专用 DSL");
         ResourceLocation type = ResourceLocation.parse(json.get("type").getAsString());
-        if (type.getNamespace().equals("mmcr")) throw new IllegalArgumentException("通用配方画布未适配 机器 类型");
+        if (type.getNamespace().equals("mmcr")) throw new IllegalArgumentException("请在机器工作区编辑机器配方");
         if (json.has("neoforge:conditions")) throw new IllegalArgumentException("条件配方需保留原条件加载器，不自动转成无条件覆盖");
         var ops = RegistryOps.create(JsonOps.INSTANCE, provider);
         if (!net.minecraft.core.registries.BuiltInRegistries.RECIPE_SERIALIZER.containsKey(type)) return rawRecipe(id, type, json);

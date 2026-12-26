@@ -10,9 +10,9 @@ final class MmcrScriptSyntax {
    private MmcrScriptSyntax() {}
 
    static AstRoot parse(String source) {
-      if (source.length() > 1_000_000) throw new IllegalArgumentException("机器 脚本超过 1 MB");
+      if (source.length() > 1_000_000) throw new IllegalArgumentException("机器脚本超过 1 MB");
       try {
-         return new Parser(new Context(new ContextFactory())).parse(source, "mmcr-workbench", 1);
+         return new Parser(new Context(new ContextFactory())).parse(source, "recipe_canvas", 1);
       } catch (RuntimeException error) {
          throw new IllegalArgumentException("无效的 KubeJS 语法：" + error.getMessage(), error);
       }

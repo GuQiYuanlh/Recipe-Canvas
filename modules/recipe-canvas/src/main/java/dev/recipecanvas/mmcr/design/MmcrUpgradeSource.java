@@ -90,7 +90,7 @@ public final class MmcrUpgradeSource {
             row.addProperty("limit", limit);
             return;
         }
-        if (!method.equals(DEFINITION) || args.size() < 2 || args.size() > 4
+        if (!method.equals(DEFINITION) || args.size() < 3 || args.size() > 4
             || !(args.get(1) instanceof FunctionCall definition) || !method(definition).equals("modifierDefinition")
             || !api(source, definition, event, body) || definition.getArguments().size() != 1
             || !(definition.getArguments().getFirst() instanceof ArrayLiteral array)) throw new IllegalArgumentException();
@@ -114,8 +114,8 @@ public final class MmcrUpgradeSource {
             effects.add(nativeEffect.json());
         }
         row.add("effects", effects);
-        boolean stack = args.size() >= 3 && bool(source, args.get(2));
-        String stacking = args.size() == 2 ? "legacy" : !stack ? "unique" : args.size() == 3 ? "add" : ((StringLiteral) args.get(3)).getValue();
+        boolean stack = bool(source, args.get(2));
+        String stacking = !stack ? "unique" : args.size() == 3 ? "add" : ((StringLiteral) args.get(3)).getValue();
         if (args.size() == 4 && !Set.of("add", "multiply").contains(((StringLiteral) args.get(3)).getValue())) throw new IllegalArgumentException();
         row.addProperty("stacking", stacking);
     }
@@ -221,7 +221,6 @@ public final class MmcrUpgradeSource {
                     case "unique" -> ", false";
                     case "add" -> ", true, \"add\"";
                     case "multiply" -> ", true, \"multiply\"";
-                    case "legacy" -> "";
                     default -> throw new IllegalArgumentException("无效的叠加方式");
                 };
                 yield head + event + ".getAPI().modifierDefinition([" + String.join(", ", effects) + "])" + stacking + ")";

@@ -101,7 +101,7 @@ public class WorkbenchDataForm extends UIElement {
         var id = ResourceLocation.tryParse(value); return id != null && BuiltInRegistries.FLUID.containsKey(id);
     }
     public static String caption(String key) {
-        String mmcr = "recipe_canvas.machine.field." + key, common = "workbench.ui.field." + key;
+        String mmcr = "recipe_canvas.machine.field." + key, common = "recipe_canvas.field." + key;
         return net.minecraft.client.resources.language.I18n.exists(mmcr) ? mmcr
                 : net.minecraft.client.resources.language.I18n.exists(common) ? common : key;
     }

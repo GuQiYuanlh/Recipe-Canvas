@@ -1,7 +1,6 @@
 package dev.recipecanvas.recipe.gui.canvas;
 
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
-import dev.recipecanvas.recipe.compat.ars_nouveau.MobJarIngredient;
 import dev.recipecanvas.recipe.gui.editor.MaterialPicker;
 import dev.recipecanvas.client.WorkbenchTheme;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -155,11 +154,6 @@ final class IngredientPredicateControls {
         } else if (ingredient.getCustomIngredient() instanceof CompoundIngredient compound) {
             buildList(node, PREFIX + "any", compound.children(),
                     children -> CompoundIngredient.of(children.toArray(Ingredient[]::new)), update, 1);
-        } else if (ingredient.getCustomIngredient() instanceof MobJarIngredient jar) {
-            node.addChild(PropertiesView.removeCountConfig(PropertiesView.createItemStackConfigurator("recipe_canvas.editor.ingredient.item_slot",
-                    () -> jar.getItems().findFirst().orElseThrow(), value -> {
-                        if (!value.isEmpty()) update.accept(RecipeIngredient.item(value).compile());
-                    })));
         } else if (ingredient.isCustom()) {
             node.addChild(RecipeEditorUi.label(Component.translatable(PREFIX + "custom")));
         } else if (ingredient.getValues().length > 1) {

@@ -4,7 +4,6 @@ import dev.recipecanvas.mmcr.client.DraftStructurePreview;
 
 import com.google.gson.*;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView;
 import com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture;
 import dev.recipecanvas.recipe.gui.canvas.RecipeCanvas;
 import dev.recipecanvas.recipe.data.RecipeEditorTypes;
@@ -148,7 +147,7 @@ public final class WorkbenchSavePreview {
             } else if (path.startsWith("kubejs/assets/") && path.contains("/lang/") && preview.has("controllerNameKey")) {
                 String key = preview.get("controllerNameKey").getAsString();
                 add(changes, draft.has("newId") ? draft.get("newId").getAsString() : draft.get("id").getAsString(), "控制器物品名称 · " + key, object(before).get(key), object(after).get(key), false);
-            } else if (path.equals("workbench/mmcr-pools.json")) {
+            } else if (path.equals(dev.recipecanvas.mmcr.design.MmcrSourceFiles.POOL_METADATA)) {
                 var old = object(before); var next = object(after);
                 var ids = new LinkedHashSet<>(old.keySet()); ids.addAll(next.keySet());
                 for (String id : ids) add(changes, "配方池 · " + id, "配方池属性", old.get(id), next.get(id), false);
@@ -227,45 +226,56 @@ public final class WorkbenchSavePreview {
                             Runnable undo) {
         var groups = new LinkedHashMap<String, List<Change>>();
         changes.forEach(change -> groups.computeIfAbsent(change.group(), ignored -> new ArrayList<>()).add(change));
-        var dialog = groups.size() > 1 ? WorkbenchDialogs.large("保存变化预览") : WorkbenchDialogs.list("保存变化预览");
+        var dialog = WorkbenchDialogs.list(save == null ? "查看改动" : "保存预览");
         dialog.setId("workbench_save_preview");
         var list = WorkbenchDialogs.scrollForm(dialog);
         list.setId("workbench_change_list");
-        list.addChild(wrapped(changes.isEmpty() ? "没有内容变化" : groups.size() + " 组变化"));
-        if (raw.has("restartRequired") && raw.get("restartRequired").getAsBoolean()) list.addChild(wrapped("需要重启生效"));
-        if (raw.has("warnings")) for (var warning : raw.getAsJsonArray("warnings")) list.addChild(wrapped(warning.getAsString()));
+        var warnings = new LinkedHashSet<String>();
+        if (raw.has("restartRequired") && raw.get("restartRequired").getAsBoolean()) warnings.add("保存后需重启游戏");
+        if (raw.get("warnings") instanceof JsonArray entries)
+            entries.forEach(entry -> warnings.add(entry.getAsString()));
+        warnings.forEach(warning -> list.addChild(wrapped(warning)));
+        var affectedFiles = new LinkedHashMap<String, String>();
         if (raw.get("files") instanceof JsonArray files) for (var entry : files) {
             var file = entry.getAsJsonObject();
-            if (!file.get("before").equals(file.get("after")) || file.has("delete")) list.addChild(wrapped(file.get("path").getAsString()));
+            boolean delete = file.has("delete") && file.get("delete").getAsBoolean();
+            if (delete || !file.get("before").equals(file.get("after")))
+                affectedFiles.put(file.get("path").getAsString(), delete ? "删除文件" : "");
         }
         if (raw.get("files") instanceof JsonObject files) files.entrySet().forEach(file ->
-            list.addChild(wrapped(file.getValue().getAsString() + "  " + file.getKey())));
+            affectedFiles.put(file.getKey(), file.getValue().getAsString()));
+        if (changes.isEmpty() && affectedFiles.isEmpty()) list.addChild(wrapped("无改动"));
         groups.forEach((name, rows) -> {
             var block = column().setId("workbench_change_group").layout(layout -> layout.widthPercent(100).gapAll(4).paddingAll(5));
             block.style(style -> style.backgroundTexture(WorkbenchTheme.INPUT_SURFACE));
             var details = column().layout(layout -> layout.widthPercent(100).gapAll(4)).setDisplay(false);
-            var header = WorkbenchTheme.button("▸ " + name + " · " + rows.size(), () -> {});
+            String groupTitle = name + "（" + rows.size() + " 项）";
+            var header = WorkbenchTheme.button("▸ " + groupTitle, () -> {});
             header.setId("workbench_change_expand");
             header.layout(layout -> layout.widthPercent(100).minWidth(0));
             header.text.textStyle(style -> style.textWrap(com.lowdragmc.lowdraglib2.gui.ui.data.TextWrap.HOVER_ROLL));
             java.util.function.Consumer<Boolean> setOpen = opened -> {
                 if (opened && details.getChildren().isEmpty()) {
                     details.addChild(row().layout(layout -> layout.widthPercent(100).gapAll(5)).addChildren(
-                        wrapped("保存前").layout(layout -> layout.width(0).flex(1)), wrapped("保存后").layout(layout -> layout.width(0).flex(1))));
+                        wrapped("修改前").layout(layout -> layout.width(0).flex(1)), wrapped("修改后").layout(layout -> layout.width(0).flex(1))));
                     for (var change : rows) details.addChild(changeRow(change));
                     if (dialog.getModularUI() != null) WorkbenchTheme.prepareDialog(dialog, parent);
                 }
                 details.setDisplay(opened);
-                header.setText((opened ? "▾ " : "▸ ") + name + " · " + rows.size());
+                header.setText((opened ? "▾ " : "▸ ") + groupTitle);
             };
             header.setOnClick(event -> setOpen.accept(!details.isDisplayed()));
             block.addChildren(header, details); list.addChild(block);
             if (groups.size() == 1) setOpen.accept(true);
         });
-        dialog.addButton(WorkbenchTheme.button("取消", dialog::close));
+        if (!affectedFiles.isEmpty()) {
+            list.addChild(sectionTitle("涉及文件"));
+            affectedFiles.forEach((path, action) -> list.addChild(wrapped(action.isEmpty() ? path : action + " · " + path)));
+        }
+        dialog.addButton(WorkbenchTheme.button(save == null ? "关闭" : "取消", dialog::close));
         if (undo != null) dialog.addButton(WorkbenchTheme.button("撤回上一次修改", () -> { dialog.close(); undo.run(); })
             .setId("workbench_change_revert_all"));
-        if (save != null) dialog.addButton(WorkbenchTheme.button("确认保存", () -> { dialog.close(); save.run(); }).addClass("primary"));
+        if (save != null) dialog.addButton(WorkbenchTheme.button("保存", () -> { dialog.close(); save.run(); }).addClass("primary"));
         dialog.show(parent.getModularUI());
     }
 
@@ -283,7 +293,7 @@ public final class WorkbenchSavePreview {
         var body = column().setId(after ? "workbench_change_after" : "workbench_change_before")
                 .layout(layout -> layout.width(0).flex(1).minWidth(0).gapAll(3).paddingAll(5));
         body.style(style -> style.backgroundTexture(new ColorRectTexture(after ? WorkbenchTheme.CHANGE_AFTER : WorkbenchTheme.CHANGE_BEFORE)));
-        if (value == null || value.isJsonNull()) body.addChild(wrapped(after ? "已删除 / 未设置" : "原来没有 / 未设置"));
+        if (value == null || value.isJsonNull()) body.addChild(wrapped(after ? "已移除" : "无"));
         else if (other != null && !other.isJsonNull()) {
             if (!recipe && value instanceof JsonObject object && object.get("stages") instanceof JsonArray stages)
                 body.addChild(wrapped("共 " + stages.size() + " 个结构阶段"));
@@ -434,7 +444,7 @@ public final class WorkbenchSavePreview {
     private static String name(String key) {
         if (MmcrStartupSource.isDisplayNameMethod(key)) return Component.translatable("recipe_canvas.machine.property.machineName").getString();
         var language = net.minecraft.locale.Language.getInstance();
-        for (String prefix : List.of("recipe_canvas.machine.property.", "recipe_canvas.machine.field.", "workbench.ui.field.", "workbench.ui.recipe-field-"))
+        for (String prefix : List.of("recipe_canvas.machine.property.", "recipe_canvas.machine.field.", "recipe_canvas.field."))
             if (language.has(prefix + key)) return Component.translatable(prefix + key).getString();
         return switch (key) {
             case "recipePool", "recipe_pool" -> "配方池"; case "requirements", "ingredients", "ingredient" -> "输入";

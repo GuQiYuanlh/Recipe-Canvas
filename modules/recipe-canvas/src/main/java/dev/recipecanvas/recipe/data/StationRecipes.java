@@ -31,8 +31,6 @@ public final class StationRecipes {
                     case "minecraft:smoking" -> "烟熏";
                     case "minecraft:campfire_cooking" -> "营火烹饪";
                     case "minecraft:stonecutting" -> "切石";
-                    case "recipe_canvas:anvil" -> "铁砧加工";
-                    case "recipe_canvas:brewing" -> "酿造";
                     case "molecularmanipulator:matter_research" -> "物质研究";
                     case "molecularmanipulator:star_research" -> "星辰研究";
                     case "molecularmanipulator:matter_machine_import" -> "机器研究";
@@ -76,13 +74,6 @@ public final class StationRecipes {
                         json.addProperty("experience",0.1);
                         json.addProperty("cookingtime",type.getPath().equals("campfire_cooking")?600:ore || food?100:200);
                     }
-                }
-                case "recipe_canvas:anvil","recipe_canvas:brewing" -> {
-                    boolean anvil=type.getPath().equals("anvil");
-                    json.add("base",JsonParser.parseString(anvil?"{\"item\":\"minecraft:iron_ingot\"}":"{\"item\":\"minecraft:glass_bottle\"}"));
-                    json.add("addition",JsonParser.parseString("{\"item\":\"minecraft:redstone\"}"));
-                    json.add("result",JsonParser.parseString("{\"id\":\"minecraft:redstone_torch\"}"));
-                    if(anvil) json.addProperty("levels",1);
                 }
                 default -> throw new IllegalArgumentException("请从已验证的配方模板创建");
             }

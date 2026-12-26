@@ -547,7 +547,7 @@ public final class MmcrStructureDocument {
       List<String> result = new ArrayList<>();
       if (!stateSensitive() && hasPredicate(predicate -> "state".equals(predicate.get("type").getAsString())
          && !"mmcr:smart_interface".equals(predicate.get("id").getAsString())))
-         result.add("结构含有指定方块状态的格子。未启用方块状态敏感时，机器 仅检查这些格子的方块种类。");
+         result.add("结构含有指定方块状态的格子。未启用方块状态敏感时，机器仅检查这些格子的方块种类。");
 
       for (int s = 0; s < this.stages().size(); s++) {
          int[] size = this.size(s);

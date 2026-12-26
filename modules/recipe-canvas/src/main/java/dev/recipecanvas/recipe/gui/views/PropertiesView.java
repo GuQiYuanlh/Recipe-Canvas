@@ -297,9 +297,6 @@ public class PropertiesView extends UIElement {
     public static Block ingredientBlock(RecipeIngredient value) {
         return value.toStack().getItem() instanceof BlockItem block ? block.getBlock() : Blocks.AIR;
     }
-    public static UIElement createItemAbilityConfigurator(String ability,Consumer<String> change) {
-        return RecipeEditorUi.fieldGroup("工具能力",RecipeEditorUi.textField(ability,change));
-    }
     public static <T extends UIElement> T removeCountConfig(T picker) {
         picker.selfAndAllChildren().filter(widget->"recipe_result_count".equals(widget.getId())).forEach(widget->widget.setDisplay(false));
         return picker;

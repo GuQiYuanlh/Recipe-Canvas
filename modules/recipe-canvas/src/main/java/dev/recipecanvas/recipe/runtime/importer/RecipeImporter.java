@@ -6,7 +6,6 @@ import dev.recipecanvas.files.RecipeDocuments;
 import dev.recipecanvas.recipe.data.*;
 import dev.recipecanvas.recipe.data.vanilla.*;
 import dev.recipecanvas.recipe.gui.canvas.ShapedGridHelper;
-import dev.recipecanvas.recipe.runtime.GridRecipe;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -102,7 +101,7 @@ public final class RecipeImporter {
     public static final RecipeImportHandler VANILLA_HANDLER=new RecipeImportHandler() {
         public boolean canImport(RecipeHolder<?> row) {
             return row!=null && Set.of("minecraft:crafting_shaped","minecraft:crafting_shapeless","minecraft:smithing_trim",
-                "minecraft:smithing_transform","recipe_canvas:grid").contains(recipeTypeName(row));
+                "minecraft:smithing_transform").contains(recipeTypeName(row));
         }
         public RecipeImportResult tryImport(RecipeHolder<?> row,HolderLookup.Provider registry) throws RecipeImportException {
             var recipe=row.value();
@@ -127,7 +126,6 @@ public final class RecipeImporter {
                     var grid=ShapedGridHelper.encode(shaped.getWidth(),shaped.getHeight(),(x,y)->slots.get(y*shaped.getWidth()+x));
                     model.setPattern(grid.pattern()).setKey(grid.key());
                 }
-                if(shaped instanceof GridRecipe special) model.setRemainders(new ArrayList<>(special.rules()));
                 return success(baseEntry(row.id(),RecipeEditorTypes.CRAFTING_SHAPED).setData(model));
             }
             if(recipe instanceof ShapelessRecipe loose) {

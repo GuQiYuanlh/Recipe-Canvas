@@ -415,7 +415,7 @@ public final class MmcrStructureEditor {
 
    static final Map<String, java.util.function.Function<KubeJSApi, BlockPredicate>> BUILTIN_PREDICATES = Map.ofEntries(
       Map.entry("ports", KubeJSApi::ports), Map.entry("smartInterface", KubeJSApi::smartInterface),
-      Map.entry("smartInterfaceBlock", KubeJSApi::smartInterface), Map.entry("networkInterface", KubeJSApi::networkInterface),
+      Map.entry("networkInterface", KubeJSApi::networkInterface),
       Map.entry("anyOfUpgradeBus", KubeJSApi::anyOfUpgradeBus), Map.entry("parallelControllers", KubeJSApi::parallelControllers),
       Map.entry("factoryController", KubeJSApi::factoryController), Map.entry("dataStorage", KubeJSApi::dataStorage),
       Map.entry("anyOfItemInput", KubeJSApi::anyOfItemInput), Map.entry("anyOfItemOutput", KubeJSApi::anyOfItemOutput),

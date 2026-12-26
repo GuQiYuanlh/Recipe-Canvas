@@ -15,7 +15,6 @@ public final class WorkbenchCommands {
    public static void register(RegisterCommandsEvent event) {
       event.getDispatcher().register(Commands.literal("recipecanvas").requires(source -> source.hasPermission(2))
          .then(Commands.literal("reload").executes(context -> reloadRecipes(context.getSource())))
-         .then(Commands.literal("exportIndustry").executes(context -> IndustryExport.write(context.getSource())))
          .executes(context -> {
             var player = context.getSource().getPlayer();
             return player != null && WorkbenchMenu.open(player) ? 1 : 0;

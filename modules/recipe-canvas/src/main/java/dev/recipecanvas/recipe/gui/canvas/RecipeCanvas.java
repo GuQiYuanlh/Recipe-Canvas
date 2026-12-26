@@ -12,6 +12,8 @@ import dev.recipecanvas.recipe.gui.views.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Property;
 import java.util.*;
 import java.util.function.*;
 
@@ -106,16 +108,10 @@ public abstract class RecipeCanvas<D extends RecipeBody> extends UIElement {
             return;
         }
         if(value.getNativePredicate()==null) {
-            panel.addChild(RecipeEditorUi.optionButtons("匹配方式",List.of(IngredientValueKind.ITEM,IngredientValueKind.TAG,IngredientValueKind.ITEM_ABILITY),
-                    value.getKind(),k->Component.literal(switch(k){case ITEM->"物品";case TAG->"标签";default->"工具能力";}),
-                    k->update.accept(switch(k) {
-                        case TAG -> RecipeIngredient.tag(PropertiesView.defaultTag());
-                        case ITEM_ABILITY -> RecipeIngredient.itemAbility("axe_dig");
-                        default -> RecipeIngredient.empty();
-                    })));
-            if (value.getKind()==IngredientValueKind.ITEM_ABILITY)
-                panel.addChild(PropertiesView.createItemAbilityConfigurator(value.getItemAbility(),s->update.accept(RecipeIngredient.itemAbility(s))));
-            else if (!IngredientPredicateControls.materials(panel,value,update))
+            panel.addChild(RecipeEditorUi.optionButtons("匹配方式",List.of(IngredientValueKind.ITEM,IngredientValueKind.TAG),
+                    value.getKind(),k->Component.literal(k==IngredientValueKind.TAG?"标签":"物品"),
+                    k->update.accept(k==IngredientValueKind.TAG?RecipeIngredient.tag(PropertiesView.defaultTag()):RecipeIngredient.empty())));
+            if (!IngredientPredicateControls.materials(panel,value,update))
                 panel.addChild(PropertiesView.createItemStackConfigurator("原料",value::toStack,stack->update.accept(RecipeIngredient.item(stack))));
         }
         if(counted) panel.addChild(intField("数量",value.getCount(),1,Integer.MAX_VALUE,x->setSelectedIngredient(getSelectedIngredient().setCount(x))));
@@ -294,6 +290,18 @@ public abstract class RecipeCanvas<D extends RecipeBody> extends UIElement {
         Consumer<ResourceLocation> edit=v->{ set.accept(v); if(change!=null) change.run(); };
         return field(key,RecipeEditorUi.resourceLocationField(value,edit),help);
     }
+    public static void blockStateFields(UIElement panel, BlockState state, Consumer<BlockState> update) {
+        for (var property : state.getProperties()) panel.addChild(blockStateField(state, property, update));
+    }
+
+    private static <T extends Comparable<T>> UIElement blockStateField(BlockState state, Property<T> property,
+                                                                      Consumer<BlockState> update) {
+        var options = List.copyOf(property.getPossibleValues());
+        var current = state.getValue(property);
+        return selector(property.getName(), options, current, option -> Component.literal(property.getName(option)),
+                option -> update.accept(state.setValue(property, option)));
+    }
+
     public static <T> UIElement selector(String key,List<T> options,T value,Function<T,Component> label,Consumer<T> set,Component... help) {
         return selector(key,options,value,label,set,null,help);
     }

@@ -3,10 +3,8 @@ package dev.recipecanvas.recipe;
 import com.lowdragmc.lowdraglib2.registry.AutoRegistry;
 import dev.recipecanvas.RecipeCanvasMod;
 import dev.recipecanvas.recipe.data.*;
-import dev.recipecanvas.recipe.runtime.ComponentStackIngredient;
 import dev.recipecanvas.recipe.runtime.importer.RecipeImporter;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
 
 public final class RecipeRuntime {
@@ -16,13 +14,8 @@ public final class RecipeRuntime {
     public static boolean isModLoaded(String key) { return ModList.get().isLoaded(key); }
     public static ResourceLocation id(String name) { return ResourceLocation.fromNamespaceAndPath(MOD_ID,name); }
 
-    public static void register(IEventBus bus) {
+    public static void register() {
         DraftFields.install();
-        dev.recipecanvas.recipe.runtime.GridRecipe.SERIALIZERS.register(bus);
-        ComponentStackIngredient.install(bus);
-        dev.recipecanvas.recipe.runtime.ToolCondition.TYPES.register(bus);
-        dev.recipecanvas.recipe.runtime.WorkstationRecipe.install(bus);
-        if (isModLoaded("ars_nouveau")) dev.recipecanvas.recipe.compat.ars_nouveau.MobJarIngredient.register(bus);
         RecipeEditorTypes.initialize();
         var adapters = AutoRegistry.LDLibRegister.create(ResourceLocation.parse(RecipeAdapter.ID),
                 RecipeAdapter.class, AutoRegistry::noArgsCreator);

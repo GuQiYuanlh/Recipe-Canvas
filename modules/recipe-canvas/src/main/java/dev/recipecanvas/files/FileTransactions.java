@@ -20,7 +20,7 @@ import java.util.UUID;
 
 /** Journal for managed recipe source saves. */
 public final class FileTransactions {
-    private static final String JOURNAL = "workbench/.local/recipe-transactions/";
+    private static final String JOURNAL = "recipe_canvas/.local/recipe-transactions/";
     private final Path root;
 
     public FileTransactions(Path root) { this.root = root.toAbsolutePath().normalize(); }
@@ -73,7 +73,7 @@ public final class FileTransactions {
             if (!expected.keySet().equals(writes.keySet())) throw new IllegalArgumentException("Every file requires its preview hash");
             Map<String, byte[]> before = new LinkedHashMap<>();
             for (String path : writes.keySet()) {
-                if (path.replace('\\', '/').startsWith("workbench/.local/")) throw new IllegalArgumentException("Cannot edit transaction or backup files");
+                if (journalFile(path)) throw new IllegalArgumentException("Cannot edit transaction or backup files");
                 byte[] old = read(path);
                 if (!digest(old).equals(expected.get(path))) throw new IllegalStateException("Source changed; preview again: " + path);
                 before.put(path, old);
@@ -131,7 +131,7 @@ public final class FileTransactions {
             int count = Integer.parseInt(metadata.getProperty("count"));
             for (int index = 0; index < count; index++) {
                 String path = metadata.getProperty(index + ".path");
-                byte[] before = metadata.getProperty(index + ".before").equals("missing") ? null : read(JOURNAL + id + "/" + index + ".bak");
+                byte[] before = metadata.getProperty(index + ".before").equals("missing") ? null : read(journalPath(id) + index + ".bak");
                 if (!digest(before).equals(metadata.getProperty(index + ".before"))) throw new IOException("Damaged transaction backup: " + id);
                 writes.put(path, before);
                 expected.put(path, metadata.getProperty(index + ".after"));
@@ -159,12 +159,12 @@ public final class FileTransactions {
             int index = 0;
             for (var change : transaction.changes()) {
                 var path = change.path();
-                if (path.replace('\\', '/').startsWith("workbench/.local/") || current.containsKey(path))
+                if (journalFile(path) || current.containsKey(path))
                     throw new IOException("恢复目标无效：" + path);
                 var hash = hash(path);
                 if (!hash.equals(change.after()) && !(transaction.requiresRecovery() && hash.equals(change.before())))
                     throw new IOException("文件与事务记录不一致：" + path);
-                if (!change.before().equals("missing") && !change.before().equals(hash(JOURNAL + id + "/" + index + ".bak")))
+                if (!change.before().equals("missing") && !change.before().equals(hash(journalPath(id) + index + ".bak")))
                     throw new IOException("事务备份已损坏：" + path);
                 current.put(path, hash);
                 index++;
@@ -181,7 +181,7 @@ public final class FileTransactions {
             if (!transaction.equals(transaction(transaction.id()))) throw new IOException("历史记录已变化，请重新预览");
             var change = transaction.changes().get(index);
             var current = read(change.path());
-            var restored = change.before().equals("missing") ? null : read(JOURNAL + transaction.id() + "/" + index + ".bak");
+            var restored = change.before().equals("missing") ? null : read(journalPath(transaction.id()) + index + ".bak");
             if (!digest(current).equals(plan.current().get(change.path())) || !digest(restored).equals(change.before()))
                 throw new IOException("文件或备份已变化，请重新预览");
             return new RecoveryText(change.path(), text(current), text(restored));
@@ -226,14 +226,23 @@ public final class FileTransactions {
         }
     }
 
+    private static boolean journalFile(String path) {
+        var normalized = path.replace('\\', '/');
+        return normalized.startsWith("recipe_canvas/.local/");
+    }
+
     private List<String> journalIds() throws IOException {
         Path folder = checkedPath(JOURNAL.substring(0, JOURNAL.length() - 1));
         if (!Files.exists(folder)) return List.of();
-        if (Files.isSymbolicLink(folder)) throw new IOException("Invalid transaction directory");
         try (var entries = Files.list(folder)) {
             return entries.filter(path -> Files.isRegularFile(path.resolve("transaction.properties"), LinkOption.NOFOLLOW_LINKS))
-                .map(path -> path.getFileName().toString()).toList();
+                    .map(path -> path.getFileName().toString()).toList();
         }
+    }
+
+    private static String journalPath(String id) {
+        if (id == null || !id.matches("[0-9a-f-]{36}")) throw new IllegalArgumentException("Invalid transaction ID");
+        return JOURNAL + id + "/";
     }
 
     /** Roll back a process interrupted between preparing the journal and completing its writes. */
@@ -247,7 +256,7 @@ public final class FileTransactions {
                 String path = metadata.getProperty(index + ".path");
                 String current = hash(path), before = metadata.getProperty(index + ".before");
                 if (!current.equals(before) && !current.equals(metadata.getProperty(index + ".after"))) throw new IllegalStateException("Source changed after interruption: " + path);
-                byte[] bytes = before.equals("missing") ? null : read(JOURNAL + id + "/" + index + ".bak");
+                byte[] bytes = before.equals("missing") ? null : read(journalPath(id) + index + ".bak");
                 if (!digest(bytes).equals(before)) throw new IOException("Damaged transaction backup: " + id);
                 backups.put(path, bytes);
             }
@@ -265,21 +274,20 @@ public final class FileTransactions {
     }
 
     public Properties metadata(String id) throws IOException {
-        if (id == null || !id.matches("[0-9a-f-]{36}")) throw new IllegalArgumentException("Invalid transaction ID");
         Properties metadata = new Properties();
-        try (InputStream stream = Files.newInputStream(resolve(JOURNAL + id + "/transaction.properties"))) { metadata.load(stream); }
+        try (InputStream stream = Files.newInputStream(resolve(journalPath(id) + "transaction.properties"))) { metadata.load(stream); }
         return metadata;
     }
     private void saveMetadata(String id, Properties metadata) throws IOException {
         var bytes = new java.io.ByteArrayOutputStream();
         metadata.store(bytes, "Recipe Canvas recipe transaction");
-        atomic(JOURNAL + id + "/transaction.properties", bytes.toByteArray());
+        atomic(journalPath(id) + "transaction.properties", bytes.toByteArray());
     }
     private void atomic(String relative, byte[] bytes) throws IOException {
         Path file = resolve(relative);
         if (bytes == null) { Files.deleteIfExists(file); return; }
         Files.createDirectories(file.getParent());
-        Path temporary = Files.createTempFile(file.getParent(), ".workbench-", ".tmp");
+        Path temporary = Files.createTempFile(file.getParent(), ".recipe_canvas-", ".tmp");
         try {
             Files.write(temporary, bytes);
             resolve(relative);

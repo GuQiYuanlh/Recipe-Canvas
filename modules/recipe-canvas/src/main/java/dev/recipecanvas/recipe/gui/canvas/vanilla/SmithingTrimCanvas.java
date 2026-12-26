@@ -15,13 +15,14 @@ public final class SmithingTrimCanvas extends RecipeCanvas<SmithingTrimRecipeDat
 
     @Override public void load() {
         var data = getData();
-        loadIngredientSlot(0, data.getTemplate());
-        loadIngredientSlot(1, data.getBase());
-        loadIngredientSlot(2, data.getAddition());
+        loadIngredients(java.util.Arrays.asList(data.getTemplate(), data.getBase(), data.getAddition()));
     }
 
     @Override public void save() {
-        getData().setTemplate(getVisualIngredient(0)).setBase(getVisualIngredient(1)).setAddition(getVisualIngredient(2));
+        var trim = getData();
+        trim.setTemplate(getVisualIngredient(0));
+        trim.setBase(getVisualIngredient(1));
+        trim.setAddition(getVisualIngredient(2));
     }
 
     @Override public UIElement createCanvas() {

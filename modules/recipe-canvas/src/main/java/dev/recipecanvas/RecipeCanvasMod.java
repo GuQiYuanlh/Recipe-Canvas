@@ -21,7 +21,7 @@ public final class RecipeCanvasMod {
 
    public RecipeCanvasMod(IEventBus bus, Dist dist) {
       ITEMS.register(bus);
-      dev.recipecanvas.recipe.RecipeRuntime.register(bus);
+      dev.recipecanvas.recipe.RecipeRuntime.register();
       WorkbenchMenu.register(dist);
       if (dist == Dist.CLIENT) dev.recipecanvas.client.WorkbenchResourceReload.register(bus);
       if (isMmcrLoaded()) new dev.recipecanvas.mmcr.MachineIntegration(bus);

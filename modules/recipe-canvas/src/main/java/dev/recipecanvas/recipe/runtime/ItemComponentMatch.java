@@ -1,7 +1,5 @@
 package dev.recipecanvas.recipe.runtime;
 
-import dev.recipecanvas.recipe.RecipeRuntime;
-import dev.recipecanvas.recipe.compat.ars_nouveau.MobJarIngredient;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -43,21 +41,16 @@ public record ItemComponentMatch(ItemStack sample, DataComponentMap requiredComp
     }
 
     public Ingredient ingredient() {
-        var mobJar = mobJarIngredient(sample);
-        if (mobJar != null) return mobJar;
-        if (hasRemovedComponents()) return new ComponentStackIngredient(sample).toVanilla();
+        if (hasRemovedComponents()) return exactIngredient();
         return requiredComponents.isEmpty() ? Ingredient.of(sample.getItem())
                 : DataComponentIngredient.of(false, requiredComponents, sample.getItem());
     }
 
-    public static Ingredient mobJarIngredient(ItemStack stack) {
-        if (!RecipeRuntime.isModLoaded("ars_nouveau")) return null;
-        var jar = MobJarIngredient.fromStack(stack);
-        return jar == null ? null : jar.toVanilla();
-    }
-
     public Ingredient exactIngredient() {
-        if (hasRemovedComponents()) return new ComponentStackIngredient(sample).toVanilla();
-        return DataComponentIngredient.of(true, sample);
+        var ingredient = DataComponentIngredient.of(true, sample);
+        if (!ingredient.test(sample)) {
+            throw new IllegalArgumentException("该材料移除了默认物品组件，当前配方格式无法精确表达，请改用目标模组支持的条件");
+        }
+        return ingredient;
     }
 }

@@ -20,7 +20,6 @@ import java.util.List;
 
 @JeiPlugin
 public final class BrowserIntegration implements IModPlugin {
-    private dev.recipecanvas.mmcr.client.MmcrJeiMobJars mmcrMobJars;
 
     @Override
     public void registerAdvanced(mezz.jei.api.registration.IAdvancedRegistration registration) {
@@ -94,10 +93,7 @@ public final class BrowserIntegration implements IModPlugin {
                     java.util.function.Consumer<ResourceLocation> selectId = selection == null
                             ? sourceId -> editor.importJeiRecipe(sourceId, false) : selection.selectId();
                     if (ids.isEmpty()) {
-                        String message = "此 配方侧栏展示没有可编辑的配方预设，已记录兼容备忘";
-                        try { dev.recipecanvas.recipe.gui.views.NavigationView.recordUnsupportedImport("JEI display", recipe.getClass().getName()); }
-                        catch (java.io.IOException error) { message = "配方不受支持；兼容备忘写入失败：" + error.getMessage(); }
-                        Dialog.showNotification(message, 5).show(menu.getModularUI());
+                        Dialog.showNotification("此配方暂不支持导入", 5).show(menu.getModularUI());
                     } else if (ids.size() == 1) {
                         Minecraft.getInstance().execute(() -> selectId.accept(ids.getFirst()));
                     } else {
@@ -130,7 +126,10 @@ public final class BrowserIntegration implements IModPlugin {
             if (id != null) return id;
         }
         var level = Minecraft.getInstance().level;
-        if (level != null) for (var holder : level.getRecipeManager().getRecipes()) if (holder.value() == recipe) return holder.id();
+        if (level == null) return null;
+        for (var holder : level.getRecipeManager().getRecipes()) {
+            if (holder.value() == recipe) return holder.id();
+        }
         return null;
     }
 
@@ -184,19 +183,11 @@ public final class BrowserIntegration implements IModPlugin {
     @Override
     public void onRuntimeAvailable(IJeiRuntime jeiRuntime) {
         JeiPickerBridge.setRuntime(jeiRuntime);
-        if (RecipeCanvasMod.isMmcrLoaded() && RecipeRuntime.isModLoaded("ars_nouveau")) {
-            mmcrMobJars = new dev.recipecanvas.mmcr.client.MmcrJeiMobJars(jeiRuntime.getRecipeManager());
-            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.register(mmcrMobJars);
-        }
     }
 
     @Override
     public void onRuntimeUnavailable() {
         JeiPickerBridge.setRuntime(null);
-        if (mmcrMobJars != null) {
-            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.unregister(mmcrMobJars);
-            mmcrMobJars = null;
-        }
     }
 
 }

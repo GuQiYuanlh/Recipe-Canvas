@@ -83,6 +83,7 @@ public final class MmcrEditorView extends RecipeEditor.SectionView {
     private final Button machineHeading = WorkbenchTheme.button("", this::machineSettings);
     private final UIElement recipeContent = column();
     private Dialog editorDialog;
+    private Dialog poolRecipeDialog;
     private ScrollerView dialogScroll;
     private final Button dialogUndo = WorkbenchWorkspace.undo(this::confirmRevertDraft);
     private final Gson gson = new GsonBuilder().setPrettyPrinting().create();
@@ -274,30 +275,25 @@ public final class MmcrEditorView extends RecipeEditor.SectionView {
         main.layout(layout -> layout.flex(1).minHeight(0).widthPercent(100).gapAll(5));
         home.layout(layout -> layout.widthPercent(100).minWidth(0).gapAll(4).paddingAll(4));
         content.layout(layout -> layout.widthPercent(100).minWidth(0).gapAll(4).paddingAll(4));
-        recipeContent.layout(layout -> layout.widthPercent(100).minWidth(0).gapAll(8).paddingAll(4));
-        status.layout(layout -> layout.widthPercent(100).height(16).minWidth(0));
+        recipeContent.layout(layout -> layout.widthPercent(100).heightPercent(100).minWidth(0).minHeight(0)
+                .gapAll(8).paddingAll(4));
+        status.layout(layout -> layout.widthPercent(100).height(16).minWidth(0).flexShrink(0));
         status.setOverflowVisible(false);
         addChild(panelRoot().layout(layout -> layout.minHeight(0).minWidth(0)).addChildren(main, status));
     }
     public View directoryView() { return directoryView; }
     @Override public void focusDirectorySearch() { getModularUI().requestFocus(search); }
-    @Override public String subject() {
-        if (upgradesMode) return "升级物品";
-        if (poolsMode && !selectedRecipe.isBlank()) return "配方  ·  " + selectedRecipe;
-        if (poolsMode) return poolFilter.isBlank() ? "共享配方池" : "配方池  ·  " + poolFilter;
-        return opened == null ? "机器目录" : "机器  ·  " + effectiveMachineId();
-    }
     public List<String> sourcePaths() {
         if (upgradesMode) return upgrades.sourcePaths(upgradeCatalog());
         var paths = new LinkedHashSet<String>();
         if (!poolsMode && opened != null) for (String key : List.of("startupPath", "path")) if (opened.has(key)) paths.add(opened.get(key).getAsString());
         if (poolsMode && !poolFilter.isBlank()) {
-            paths.add("workbench/mmcr-pools.json");
+            paths.add(MmcrSourceFiles.POOL_METADATA);
             if (catalog.has("recipes")) for (var value : catalog.getAsJsonObject("recipes").entrySet()) {
                 var wrapper = value.getValue().getAsJsonObject();
                 if (!poolFilter.equals(wrapper.getAsJsonObject("recipe").get("recipe_pool").getAsString())) continue;
                 String path = wrapper.has("source") && wrapper.getAsJsonObject("source").has("path")
-                    ? wrapper.getAsJsonObject("source").get("path").getAsString() : "kubejs/server_scripts/recipe_canvas/machines/overrides.js";
+                    ? wrapper.getAsJsonObject("source").get("path").getAsString() : dev.recipecanvas.mmcr.design.MmcrSourceFiles.RECIPE_OVERRIDES;
                 if (selectedRecipe.equals(value.getKey())) paths.addFirst(path);
                 else paths.add(path);
             }
@@ -366,7 +362,8 @@ public final class MmcrEditorView extends RecipeEditor.SectionView {
         if (pending != 0 || (pool ? poolUndo : machineUndo).isEmpty()) return;
         if (pool) {
             var prior = poolUndo.removeLast();
-            poolText = prior.text(); poolFilter = prior.pool(); selectedRecipe = prior.recipe(); poolDirty = prior.dirty();
+            poolText = prior.text(); poolFilter = prior.pool(); poolDirty = prior.dirty();
+            selectedRecipe = poolRecipeDialog == null ? "" : prior.recipe();
             observedPool = prior;
         } else {
             var prior = machineUndo.removeLast();
@@ -429,7 +426,8 @@ public final class MmcrEditorView extends RecipeEditor.SectionView {
         if (pending != 0) { afterRequest = () -> open(id); return; }
         returnToPool = null;
         if (id.equals(machineId) && opened != null) {
-            showMachineConfiguration(); return;
+            if (poolsMode || upgradesMode || !section.equals("机器配置")) showMachineConfiguration();
+            return;
         }
         confirmDiscard(() -> loadMachine(id, false));
     }
@@ -513,8 +511,7 @@ public final class MmcrEditorView extends RecipeEditor.SectionView {
         return "没有未保存改动";
     }
     private void message(String value) {
-        status.setDisplay(!value.equals(draftStatus()));
-        status.setText(Component.literal(value));
+        status.setText(value.equals(draftStatus()) ? Component.empty() : Component.literal(value));
         dialogStatus.setText(Component.literal(value));
     }
     private void request(String action, JsonObject data, Consumer<JsonObject> callback) {
@@ -525,8 +522,9 @@ public final class MmcrEditorView extends RecipeEditor.SectionView {
         pending = MmcrNetwork.action(id, data.toString(), action); receiver = callback;
         home.setActive(false); content.setActive(false); inspector.setActive(false); directoryPane.setActive(false); breadcrumb.setActive(false);
         if (editorDialog != null) editorDialog.setAutoClose(false).buttonContainer.setActive(false);
+        if (poolRecipeDialog != null) poolRecipeDialog.buttonContainer.setActive(false);
         recipeContent.setActive(false);
-        message("正在读取或写入 机器文件…");
+        message("正在处理机器文件…");
     }
     @Override public void screenTick() {
         super.screenTick();
@@ -538,16 +536,17 @@ public final class MmcrEditorView extends RecipeEditor.SectionView {
         var result = MmcrNetwork.take(pending); if (result == null) return;
         pending = 0; home.setActive(true); content.setActive(true); inspector.setActive(true); directoryPane.setActive(true); breadcrumb.setActive(true);
         if (editorDialog != null) editorDialog.buttonContainer.setActive(true);
+        if (poolRecipeDialog != null) poolRecipeDialog.buttonContainer.setActive(true);
         recipeContent.setActive(true);
         var callback = receiver;
         receiver = null;
         var requestError = dialogRequestError;
         dialogRequestError = null;
         if (!result.success()) {
-            if (requestError != null) requestError.accept(result.message());
             afterRequest = null;
-            message("操作未完成：" + result.message());
-            editor.notifyStatus("机器操作未完成：" + result.message(), true);
+            message(draftStatus());
+            if (requestError != null) requestError.accept(result.message());
+            else editor.notifyStatus("机器操作失败：" + result.message(), true);
         }
         else try {
             message(draftStatus());
@@ -555,8 +554,8 @@ public final class MmcrEditorView extends RecipeEditor.SectionView {
         }
         catch (Exception error) {
             afterRequest = null;
-            message("数据错误：" + error.getMessage());
-            editor.notifyStatus("机器 回读失败，请核对文件历史：" + error.getMessage(), true);
+            message(draftStatus());
+            editor.notifyStatus("无法读取机器操作结果，请检查文件历史：" + error.getMessage(), true);
         }
         if (afterRequest != null && pending == 0) { var next = afterRequest; afterRequest = null; next.run(); }
     }
@@ -576,6 +575,7 @@ public final class MmcrEditorView extends RecipeEditor.SectionView {
         if (poolsMode && !poolIds().contains(poolFilter)) { poolFilter = ""; selectedRecipe = ""; }
         refreshDirectory(directoryQuery);
         buildSection();
+        editor.applyWorkbenchTheme(directoryPane);
     }
     private void refreshDirectory(String query) {
         boolean pools = poolsMode && sharedPools;
@@ -673,6 +673,7 @@ public final class MmcrEditorView extends RecipeEditor.SectionView {
         inspector.layout(layout -> layout.widthPercent(100).minWidth(0).flexGrow(0));
         try {
             recipeContent.clearAllChildren();
+            if (!poolsMode || upgradesMode || poolFilter.isBlank()) closePoolRecipeDialog();
             if (poolsMode || upgradesMode) {
                 closeEditorDialog();
                 breadcrumb.clearAllChildren();
@@ -717,7 +718,6 @@ public final class MmcrEditorView extends RecipeEditor.SectionView {
                 if (!row.get("editable").getAsBoolean() || removed(row)) continue;
                 if (MmcrStartupSource.scriptMethod(method)) continue;
                 if (DUTY_METHODS.contains(method) || Set.of("allowMultithreading", "allowParallelism").contains(method)) continue;
-                if (method.equals("appearance")) continue;
                 String category = switch (method) {
                     case "allowVerticalFacing", "requireVerticalFacing", "fullyRotationallySymmetric" -> "structure";
                     default -> switch (row.get("group").getAsString()) {
@@ -911,10 +911,6 @@ public final class MmcrEditorView extends RecipeEditor.SectionView {
 
     private void renderSmartInterfaces() {
         MmcrSmartInterfaces.render(content, opened, editableMachine(), this::changed, this::buildSection);
-        var smartInterface = brushMatcher(StructureBrush.SMART);
-        if (structure != null && structure.hasPredicate(cell -> smartInterface.test(cell) && !smartInterfaceState(cell))) {
-            content.addChild(wrapped("旧接口声明需在结构中重新应用「智能接口」方块属性，保存后才能调节参数。"));
-        }
         editor.applyWorkbenchTheme(content);
     }
 
@@ -982,8 +978,7 @@ public final class MmcrEditorView extends RecipeEditor.SectionView {
             editor, WorkbenchSavePreview.mmcr(result, catalog), result, () -> {
                 request("source-save", MmcrSourceFiles.previewConfirmation(result), response -> {
                     upgrades.clear();
-                    if (response.has("operation")) editor.notifySaved(true);
-                    else editor.notifyStatus("文件内容无变化，未写入", false);
+                    editor.clearSaveStatus();
                     refresh(afterSave);
                 });
             }));
@@ -1000,7 +995,7 @@ public final class MmcrEditorView extends RecipeEditor.SectionView {
     private void showRecipeLevels() {
         var recipe = poolRecipes().get(selectedRecipe);
         if (recipe == null) return;
-        closeEditorDialog();
+        closePoolRecipeDialog();
         var dialog = WorkbenchDialogs.form("配方等级条件").setAutoClose(false);
         dialog.setId("mmcr_recipe_module_level");
         renderRecipeLevels(WorkbenchDialogs.scrollForm(dialog), dialog);
@@ -1326,7 +1321,7 @@ public final class MmcrEditorView extends RecipeEditor.SectionView {
         };
         return cell -> {
             String type = cell.get("type").getAsString();
-            if (type.equals(brush.predicate) || brush == StructureBrush.SMART && type.equals("smartInterfaceBlock")) return true;
+            if (type.equals(brush.predicate)) return true;
             if (matcher == null || !Set.of("block", "state").contains(type)) return false;
             var block = BuiltInRegistries.BLOCK.get(ResourceLocation.parse(cell.get("id").getAsString()));
             return !block.defaultBlockState().isAir() && matcher.matches(block.defaultBlockState());
@@ -1732,33 +1727,20 @@ public final class MmcrEditorView extends RecipeEditor.SectionView {
             if (spec && method.startsWith("controller")) continue;
             var row = rows.get(method);
             if (row == null) continue;
-            boolean basic = method.equals(MmcrAppearanceView.BASIC);
-            var legacy = basic ? rows.get("appearance") : null;
-            if (!row.get("editable").getAsBoolean() || legacy != null && !legacy.get("editable").getAsBoolean()) {
+            if (!row.get("editable").getAsBoolean()) {
                 properties.put(method, new MmcrAppearanceView.Property("", null));
                 continue;
             }
             String stored = values(row).get(0).getAsString();
-            if (stored.isBlank() && legacy != null) stored = values(legacy).get(0).getAsString();
             properties.put(method, new MmcrAppearanceView.Property(stored, next -> {
                 var args = values(row).deepCopy();
                 args.set(0, new JsonPrimitive(next));
                 arguments.put(row.get("index").getAsInt(), args.toString());
-                if (basic) removeLegacyAppearance();
                 changed();
                 buildSection();
             }));
         }
         content.addChild(new MmcrAppearanceView(ResourceLocation.parse(machineId), spec, appearanceState, pickedBlocks, properties));
-    }
-
-    private void removeLegacyAppearance() {
-        for (var declaration : propertyRows()) {
-            if (!declaration.get("method").getAsString().equals("appearance") || !declaration.get("editable").getAsBoolean()) continue;
-            int previous = declaration.get("index").getAsInt();
-            if (previous >= 0) declaration.addProperty("remove", true);
-            else arguments.remove(previous);
-        }
     }
 
     private void structure(UIElement orientation) {
@@ -1964,7 +1946,7 @@ public final class MmcrEditorView extends RecipeEditor.SectionView {
 
     private static StructureBrush cellType(JsonObject predicate) {
         String type = predicate.get("type").getAsString();
-        if (type.equals("smartInterfaceBlock") || smartInterfaceState(predicate)) return StructureBrush.SMART;
+        if (smartInterfaceState(predicate)) return StructureBrush.SMART;
         if (type.equals("anyOf")) return StructureBrush.CUSTOM;
         return Arrays.stream(StructureBrush.values()).filter(candidate -> candidate.predicate.equals(type)).findFirst().orElse(StructureBrush.CUSTOM);
     }
@@ -2590,13 +2572,8 @@ public final class MmcrEditorView extends RecipeEditor.SectionView {
         if (observedPool != null && observedPool.text().equals(poolText)) observedPool = poolEdit();
         var recipes = poolRecipes();
         var selected = recipes.get(selectedRecipe);
-        if (selected != null) {
-            showPoolRecipe(selected.getAsJsonObject("recipe"));
-            return;
-        }
         String id = poolFilter;
-        selectedRecipe = "";
-        var settings = column().setId("mmcr_pool_settings").layout(layout -> layout.width(264).maxWidthPercent(100).flexShrink(0));
+        var settings = column().setId("mmcr_pool_settings").layout(layout -> layout.widthPercent(100).flexShrink(0));
         settings.addChildren(sectionTitle("配方池属性"), fieldGroup("配方池 ID", wrapped(id)),
             fieldGroup("recipe_canvas.machine.pool.name", textField(poolName(id), value -> {
                 var edited = JsonParser.parseString(poolText).getAsJsonObject(); var metadata = new JsonObject(); metadata.addProperty("name", value);
@@ -2614,12 +2591,12 @@ public final class MmcrEditorView extends RecipeEditor.SectionView {
         if (owners.isEmpty()) settings.addChild(wrapped("没有机器绑定此池。"));
         for (String owner : owners) settings.addChild(WorkbenchDialogs.entry(machineChoices().getOrDefault(owner, shortId(owner)), owner,
                 () -> openPoolMachine(owner, "", null)));
-        var entries = column().layout(layout -> layout.width(350).maxWidthPercent(100).flexGrow(1).gapAll(4));
+        var entries = column().setId("mmcr_pool_recipe_list").layout(layout -> layout.widthPercent(100).gapAll(4));
         WorkbenchWorkspace.inspectorSurface(settings);
         content.addChild(row().layout(layout -> layout.widthPercent(100).gapAll(6)).addChildren(
             WorkbenchTheme.icon(WorkbenchTheme.Glyph.BACK, "返回配方池列表", () -> showPool("", true)).setId("mmcr_pool_back"),
             sectionTitle(poolName(id)).layout(layout -> layout.flex(1).minWidth(0))));
-        content.addChild(row().layout(layout -> layout.widthPercent(100).gapAll(8).flexWrap(FlexWrap.WRAP)).addChildren(entries, settings));
+        content.addChildren(settings, entries);
         var recipeHeader = row().layout(layout -> layout.widthPercent(100).gapAll(6));
         recipeHeader.addChildren(sectionTitle("池内配方").layout(layout -> layout.flex(1).minWidth(0)),
             WorkbenchTheme.icon(WorkbenchTheme.Glyph.ADD, "新建配方", this::createPoolRecipe).setId("mmcr_pool_recipe_add").addClass("primary"));
@@ -2628,23 +2605,45 @@ public final class MmcrEditorView extends RecipeEditor.SectionView {
         for (var entry : recipes.entrySet()) {
             String recipeId = entry.getKey();
             var open = WorkbenchDialogs.entry(recipeName(entry.getValue().getAsJsonObject("recipe"), recipeId), recipeId, () -> {
-                selectedRecipe = recipeId; poolCategory = "基础设置"; buildSection();
+                selectedRecipe = recipeId; poolCategory = "基础设置";
+                if (observedPool != null && observedPool.text().equals(poolText)) observedPool = poolEdit();
+                showPoolRecipe(entry.getValue().getAsJsonObject("recipe"));
             }).layout(layout -> layout.width(0).flex(1));
             var copy = WorkbenchTheme.icon(WorkbenchTheme.Glyph.COPY, "复制配方",
                 () -> duplicatePoolRecipe(recipeId)).setId("mmcr_pool_recipe_copy/" + recipeId)
                 .layout(layout -> layout.width(20).height(20).flexShrink(0));
             entries.addChild(row().layout(layout -> layout.widthPercent(100).gapAll(4)).addChildren(open, copy));
         }
+        if (selected != null) showPoolRecipe(selected.getAsJsonObject("recipe"));
+        else {
+            selectedRecipe = "";
+            closePoolRecipeDialog();
+        }
+    }
+
+    private void closePoolRecipeDialog() {
+        if (poolRecipeDialog == null) return;
+        poolRecipeDialog.setOnClose(null).close();
+        poolRecipeDialog = null;
+        recipeContent.removeSelf();
+        editor.setIngredientDialog(null);
     }
 
     private void showPoolRecipe(JsonObject recipe) {
-        var columns = row().layout(layout -> layout.widthPercent(100).gapAll(12).flexWrap(FlexWrap.WRAP));
-        var io = column().layout(layout -> layout.width(415).maxWidthPercent(100).flexGrow(2).flexShrink(0).gapAll(6));
-        var settings = column().layout(layout -> layout.width(264).maxWidthPercent(100).flexShrink(0));
-        var slotInspector = column().setId("mmcr_slot_inspector").layout(layout -> layout.width(264).maxWidthPercent(100).flexShrink(0));
+        recipeContent.clearAllChildren();
+        var columns = row().layout(layout -> layout.widthPercent(100).flex(1).minHeight(0).gapAll(8));
+        var io = column().layout(layout -> layout.widthPercent(100).minWidth(0));
+        var options = column().layout(layout -> layout.widthPercent(100).minWidth(0));
+        var materialsScroll = WorkbenchWorkspace.list(io);
+        materialsScroll.layout(layout -> layout.width(0).heightPercent(100).flexGrow(7));
+        var optionsScroll = WorkbenchWorkspace.list(options);
+        optionsScroll.layout(layout -> layout.width(0).heightPercent(100).flexGrow(5));
+        var settings = column().layout(layout -> layout.widthPercent(100));
+        var slotInspector = column().setId("mmcr_slot_inspector").layout(layout -> layout.widthPercent(100));
         WorkbenchWorkspace.inspectorSurface(slotInspector);
         WorkbenchWorkspace.inspectorSurface(settings);
-        recipeContent.addChild(columns.addChildren(io, settings, slotInspector));
+        options.addChildren(settings, slotInspector);
+        recipeContent.addChild(columns.addChildren(materialsScroll, optionsScroll));
         var requirements = recipe.has("requirements") ? recipe.getAsJsonArray("requirements").deepCopy() : new JsonArray();
         var outputs = recipe.has("outputs") ? recipe.getAsJsonArray("outputs").deepCopy() : new JsonArray();
         io.addChild(MachineDataForm.recipeIOEditor(requirements, outputs, recipeContent, settings, slotInspector, (nextRequirements, nextOutputs) -> {
@@ -2671,12 +2670,31 @@ public final class MmcrEditorView extends RecipeEditor.SectionView {
             for (String owner : owners) settings.addChild(WorkbenchDialogs.entry(machineChoices().getOrDefault(owner, shortId(owner)), owner,
                     () -> openPoolMachine(owner, selectedRecipe, recipe)));
         }
-        var back = WorkbenchTheme.icon(WorkbenchTheme.Glyph.BACK, "返回池内配方", () -> {
-            selectedRecipe = "";
-            buildSection();
-        }).setId("mmcr_recipe_back");
-        content.addChildren(row().layout(layout -> layout.widthPercent(100).gapAll(6)).addChildren(back,
-            sectionTitle(recipeName(recipe, selectedRecipe)).layout(layout -> layout.flex(1).minWidth(0))), recipeContent);
+        String title = recipeName(recipe, selectedRecipe);
+        if (poolRecipeDialog == null) {
+            var dialog = WorkbenchDialogs.form(title).setAutoClose(false);
+            WorkbenchDialogs.fitLarge(dialog, 720);
+            dialog.overlay.layout(layout -> layout.heightPercent(76));
+            dialog.setId("mmcr_pool_recipe_dialog");
+            dialog.addContent(recipeContent);
+            dialog.addButton(WorkbenchTheme.button("返回配方池", dialog::close).setId("mmcr_recipe_back"));
+            dialog.addButton(WorkbenchTheme.button("保存", this::save).addClass("primary"));
+            editor.bindModalActions(dialog, this::save, this::confirmRevertDraft);
+            dialog.setOnClose(() -> {
+                selectedRecipe = "";
+                closePoolRecipeDialog();
+                buildSection();
+            });
+            poolRecipeDialog = dialog;
+            dialog.show(getModularUI());
+            editor.setIngredientDialog(dialog);
+        } else poolRecipeDialog.setTitle(title);
+        editor.applyWorkbenchTheme(poolRecipeDialog);
+    }
+
+    private void refreshPoolRecipeDialog() {
+        var selected = poolRecipes().get(selectedRecipe);
+        if (selected != null && poolRecipeDialog != null) showPoolRecipe(selected.getAsJsonObject("recipe"));
     }
 
     private void editRecipeInformation(String scope, String id) {
@@ -2696,7 +2714,7 @@ public final class MmcrEditorView extends RecipeEditor.SectionView {
             var saved = entries == null ? null : entries.getAsJsonArray(id);
             String[] initial = saved == null ? new String[]{""} : saved.asList().stream().map(JsonElement::getAsString).toArray(String[]::new);
             boolean editable = !catalog.has("readOnlyReason");
-            body.addChild(wrapped(pool ? "每行一条，显示在此池的所有配方上。" : "每行一条，随此配方显示在 配方侧栏中。"));
+            body.addChild(wrapped(pool ? "每行一条，显示在此池的所有配方上。" : "每行一条，随此配方显示在配方侧栏中。"));
             var input = MmcrTooltipEditor.addFields(dialog, body, initial, false, editable);
             input.setId("mmcr_recipe_information_text");
             Runnable revert = () -> {
@@ -2790,6 +2808,7 @@ public final class MmcrEditorView extends RecipeEditor.SectionView {
             buildSection();
         };
         Runnable inspect = () -> {
+            closePoolRecipeDialog();
             poolsMode = false;
             selectedRecipe = "";
             returnToPool = back;
@@ -2857,7 +2876,7 @@ public final class MmcrEditorView extends RecipeEditor.SectionView {
                 categoryRow = row().layout(layout -> layout.widthPercent(100).gapAll(3));
                 categoryTabs.addChild(categoryRow);
             }
-            var tab = WorkbenchTheme.button(Component.translatable(poolCategoryKey(category)), () -> { poolCategory = category; buildSection(); });
+            var tab = WorkbenchTheme.button(Component.translatable(poolCategoryKey(category)), () -> { poolCategory = category; refreshPoolRecipeDialog(); });
             tab.setId("mmcr_pool_category_" + poolCategoryKey(category).substring(poolCategoryKey(category).lastIndexOf('.') + 1));
             tab.layout(layout -> layout.width(0).height(22).flex(1).minWidth(0));
             if (category.equals(poolCategory)) tab.addClass("selected");
@@ -2867,7 +2886,7 @@ public final class MmcrEditorView extends RecipeEditor.SectionView {
         settings.addChildren(sectionTitle("配方设置"), categoryTabs);
         if (poolCategory.equals("处理条件")) {
             settings.addChild(MachineDataForm.recipeConditionsEditor(requirements, recipeContent,
-                updated -> updatePoolField("requirements", updated), null, this::buildSection, Map.of()));
+                updated -> updatePoolField("requirements", updated), null, this::refreshPoolRecipeDialog, Map.of()));
         } else if (poolCategory.equals("执行控制")) {
             settings.addChild(optionalPoolNumber(recipe, "priority"));
             if (recipe.has("max_threads")) {
@@ -2882,7 +2901,7 @@ public final class MmcrEditorView extends RecipeEditor.SectionView {
             settings.addChild(WorkbenchDialogs.machines(MachineDataForm.caption("required_host_ids"),
                 recipe.has("required_host_ids") ? recipe.getAsJsonArray("required_host_ids") : new JsonArray(), machineChoices(), "", next -> {
                     if (next.isEmpty()) removePoolField("required_host_ids"); else updatePoolField("required_host_ids", next);
-                    buildSection();
+                    refreshPoolRecipeDialog();
                 }));
         } else if (poolCategory.equals("基础设置")) {
             var move = WorkbenchDialogs.entry(poolName(poolFilter), poolFilter, () ->
@@ -2929,10 +2948,16 @@ public final class MmcrEditorView extends RecipeEditor.SectionView {
         }).setNumbersOnlyDouble(-Double.MAX_VALUE, Double.MAX_VALUE));
     }
     private UIElement optionalPoolFlag(JsonObject recipe, String key) {
-        return RecipeCanvas.switchField(MachineDataForm.caption(key), recipe.has(key) && recipe.get(key).getAsBoolean(), enabled -> {
+        var title = wrapped(Component.translatable(MachineDataForm.caption(key)).getString());
+        title.layout(layout -> layout.width(0).flex(1).minWidth(0));
+        var toggle = new Switch().setOn(recipe.has(key) && recipe.get(key).getAsBoolean(), false);
+        toggle.setId("mmcr_recipe_flag_" + key);
+        toggle.setOnSwitchChanged(enabled -> {
             if (enabled) updatePoolField(key, new JsonPrimitive(true));
             else removePoolField(key);
         });
+        return row().layout(layout -> layout.widthPercent(100).gapAll(6)
+                .alignItems(dev.vfyjxf.taffy.style.AlignItems.CENTER)).addChildren(title, toggle);
     }
     private void removePoolField(String key) {
         JsonObject draft = JsonParser.parseString(poolText).getAsJsonObject();
@@ -2962,7 +2987,7 @@ public final class MmcrEditorView extends RecipeEditor.SectionView {
         try {
             var recipes = JsonParser.parseString(poolText).getAsJsonObject().getAsJsonObject("recipes");
             var wrapper = recipes.has(id) ? recipes.getAsJsonObject(id) : catalog.getAsJsonObject("recipes").getAsJsonObject(id);
-            if (wrapper == null || wrapper.has("deleted") && wrapper.get("deleted").getAsBoolean()) throw new IllegalArgumentException("目录中没有此 机器配方：" + id);
+            if (wrapper == null || wrapper.has("deleted") && wrapper.get("deleted").getAsBoolean()) throw new IllegalArgumentException("目录中没有此机器配方：" + id);
             String pool = wrapper.getAsJsonObject("recipe").get("recipe_pool").getAsString();
             Runnable select = () -> {
                 if (!poolsMode || !pool.equals(poolFilter)) sharedPools = !bindings.contains(new JsonPrimitive(pool));
@@ -2970,7 +2995,7 @@ public final class MmcrEditorView extends RecipeEditor.SectionView {
                 renderWorkspace();
             };
             if (recipes.has(id) || wrapper.getAsJsonObject("source").get("layer").getAsString().equals("local")) select.run();
-            else Dialog.showCheckBox("编辑外部 机器配方", "保存改动时会写入同 ID 覆盖。原始来源文件保留。", accepted -> { if (accepted) select.run(); }).show(getModularUI());
+            else Dialog.showCheckBox("编辑外部机器配方", "保存改动时会写入同 ID 覆盖。原始来源文件保留。", accepted -> { if (accepted) select.run(); }).show(getModularUI());
         } catch (Exception error) { message(error.getMessage()); }
     }
 
@@ -2981,7 +3006,7 @@ public final class MmcrEditorView extends RecipeEditor.SectionView {
         if (level == null || smelting.getIngredients().size() != 1 || smelting.getCookingTime() <= 0) {
             back.run(); editor.notifyStatus("无法完整读取熔炉配方", true); return;
         }
-        var dialog = WorkbenchDialogs.form("转换到 配方池");
+        var dialog = WorkbenchDialogs.form("转换到配方池");
         var form = WorkbenchDialogs.scrollForm(dialog);
         var used = new HashSet<String>(catalog.getAsJsonObject("recipes").keySet());
         used.addAll(JsonParser.parseString(poolText).getAsJsonObject().getAsJsonObject("recipes").keySet());
@@ -3156,7 +3181,7 @@ public final class MmcrEditorView extends RecipeEditor.SectionView {
         if (poolFilter.isBlank()) { message("请先选择或新建配方池"); return; }
         var used = new HashSet<String>(catalog.getAsJsonObject("recipes").keySet());
         used.addAll(JsonParser.parseString(poolText).getAsJsonObject().getAsJsonObject("recipes").keySet());
-        Dialog.stringEditorDialog("新建 机器配方 ID", nextId("recipe_canvas:recipe", used),
+        Dialog.stringEditorDialog("新建机器配方 ID", nextId("recipe_canvas:recipe", used),
                 value -> validId(value) && !used.contains(value), id -> {
             try {
                 var draft = JsonParser.parseString(poolText).getAsJsonObject();
@@ -3207,12 +3232,11 @@ public final class MmcrEditorView extends RecipeEditor.SectionView {
     @Override public void review() { saveCurrent(true); }
 
     private void saveCurrent(boolean review) {
-        if (pending != 0 || !catalog.has("machines")) { editor.notifyStatus("请等待 机器来源读取完成", true); return; }
+        if (pending != 0 || !catalog.has("machines")) { editor.notifyStatus("请等待机器来源读取完成", true); return; }
         if (upgradesMode) {
             if (upgrades.dirty()) saveUpgrades(() -> {
                 if (!machineDirty && opened != null && containsMachine(machineId)) loadMachine(machineId, true);
             });
-            else editor.notifyStatus("没有需要保存的改动", false);
         } else save(poolsMode, review, null);
     }
 
@@ -3235,7 +3259,7 @@ public final class MmcrEditorView extends RecipeEditor.SectionView {
             catch (IllegalArgumentException invalid) { editor.notifyStatus(invalid.getMessage(), true); return; }
         }
         if (savingPools ? !poolDirty : !machineDirty) {
-            if (onSuccess != null) onSuccess.run(); else editor.notifyStatus("没有需要保存的改动", false);
+            if (onSuccess != null) onSuccess.run();
             return;
         }
         try {
@@ -3363,16 +3387,14 @@ public final class MmcrEditorView extends RecipeEditor.SectionView {
                 if (!renamed.isBlank()) machineId = renamed;
                 resetMachineUndo();
             }
-            boolean written = result.has("operation");
-            if (written) editor.notifySaved(result.has("restartRequired") && result.get("restartRequired").getAsBoolean());
-            else editor.notifyStatus("文件内容无变化，未写入", false);
+            editor.clearSaveStatus();
             if (onSuccess != null) {
                 refresh(onSuccess);
                 return;
             }
             refresh(() -> {
                 if (!machineId.isBlank() && !machineDirty && containsMachine(machineId)) loadMachine(machineId, true);
-                else message((written ? "已写入文件 · " : "文件内容无变化 · ") + draftStatus());
+                else message(draftStatus());
             });
         });
     }

@@ -1,7 +1,7 @@
 import groovy.json.JsonSlurper
 import java.security.MessageDigest
 
-def lockedInputs = new JsonSlurper().parse(rootProject.file("gradle/workbench-dependencies.json"))
+def lockedInputs = new JsonSlurper().parse(project.file("../../gradle/workbench-dependencies.json"))
 def localDirectory = providers.gradleProperty("workbench.dependenciesDir")
     .orElse(providers.gradleProperty("workbench.modsDir"))
     .orElse(providers.environmentVariable("MINECRAFT_MODS_DIR"))

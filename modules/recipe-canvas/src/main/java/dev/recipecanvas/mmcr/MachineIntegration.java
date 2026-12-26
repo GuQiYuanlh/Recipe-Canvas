@@ -14,7 +14,6 @@ public final class MachineIntegration {
    public static final String ID = "recipe_canvas";
    public MachineIntegration(IEventBus bus) {
       bus.addListener(MmcrNetwork::register);
-      dev.recipecanvas.mmcr.design.MmcrDurabilityInput.register();
       NeoForge.EVENT_BUS.addListener(MachineIntegration::registerCommands);
    }
 

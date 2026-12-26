@@ -90,7 +90,7 @@ public final class MaterialPicker {
     public static String itemChoiceName(ItemStack stack) {
         var name = stack.getHoverName().getString();
         if (dev.recipecanvas.recipe.RecipeRuntime.isModLoaded("ars_nouveau")) {
-            var entity = dev.recipecanvas.recipe.compat.ars_nouveau.MobJarIngredient.entityType(stack);
+            var entity = ArsMaterialName.entityType(stack);
             if (entity != null) {
                 return name + " · " + BuiltInRegistries.ENTITY_TYPE.getOptional(entity)
                         .map(type -> type.getDescription().getString()).orElse(entity.toString());
@@ -101,6 +101,14 @@ public final class MaterialPicker {
         String model = stack.getItem().getName(stack).getString();
         if (!model.equals(name)) name += " · " + model;
         return name + " · " + Component.translatable("hostilenetworks.info.data", stack.get(dataType)).getString();
+    }
+
+    private static final class ArsMaterialName {
+        private static ResourceLocation entityType(ItemStack stack) {
+            var jar = stack.get(com.hollingsworth.arsnouveau.setup.registry.DataComponentRegistry.MOB_JAR.get());
+            return jar == null ? null : jar.entityTag()
+                    .map(tag -> ResourceLocation.tryParse(tag.getString("id"))).orElse(null);
+        }
     }
 
     public static <T> void showChoices(ModularUI ui, String title, List<T> choices, Function<T, Component> name,
@@ -210,12 +218,7 @@ public final class MaterialPicker {
             Function<String, List<T>> inventory, Function<T, Component> name, Function<T, ResourceLocation> id,
             Function<T, IGuiTexture> icon, Consumer<T> selected) {
         var results = RecipeEditorUi.column().layout(layout -> layout.widthPercent(100).gapAll(2));
-        var scroll = new ScrollerView();
-        scroll.layout(layout -> layout.widthPercent(100).flex(1).minHeight(0));
-        scroll.verticalScroller.headButton.setDisplay(false);
-        scroll.verticalScroller.tailButton.setDisplay(false);
-        scroll.horizontalScroller.setDisplay(false);
-        scroll.addScrollViewChild(results);
+        var scroll = dev.recipecanvas.client.WorkbenchWorkspace.list(results);
         var progress = RecipeEditorUi.label(Component.literal(""));
         var dialog = new PickerDialog<>(useJei, find, inventory, name, id, icon, selected, results, progress, scroll);
         dialog.setTitle(title);

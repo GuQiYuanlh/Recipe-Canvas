@@ -28,6 +28,7 @@ final class WorkbenchPreferences {
     private final Map<ResourceLocation, Keymap.Bindings> bindings = new HashMap<>();
     boolean keepDrafts;
     boolean mmcrPage;
+    int screenScale = 3;
 
     private static Path file() { return FMLPaths.CONFIGDIR.get().resolve("recipe_canvas/editor.json"); }
 
@@ -39,6 +40,7 @@ final class WorkbenchPreferences {
             var root = JsonParser.parseReader(input).getAsJsonObject();
             var shortcuts = object(root, "keymap");
             if (root.has("keepDrafts")) result.keepDrafts = root.get("keepDrafts").getAsBoolean();
+            if (root.has("screenScale")) result.screenScale = Math.max(-1, root.get("screenScale").getAsInt());
             if (root.has("mmcrPage")) result.mmcrPage = root.get("mmcrPage").getAsBoolean();
             for (var id : DEFAULTS.keySet()) {
                 if (!shortcuts.has(id.toString())) continue;
@@ -103,6 +105,7 @@ final class WorkbenchPreferences {
     void apply(WorkbenchPreferences update) {
         keepDrafts = update.keepDrafts;
         mmcrPage = update.mmcrPage;
+        screenScale = update.screenScale;
         bindings.clear();
         bindings.putAll(update.bindings);
     }
@@ -111,6 +114,7 @@ final class WorkbenchPreferences {
         var root = new JsonObject();
         root.addProperty("keepDrafts", keepDrafts);
         root.addProperty("mmcrPage", mmcrPage);
+        root.addProperty("screenScale", screenScale);
         var shortcuts = new JsonObject();
         bindings.forEach((id, bound) -> {
             var entry = new JsonObject();

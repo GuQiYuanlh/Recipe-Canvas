@@ -20,15 +20,21 @@ public final class NativeJeiRecipeView extends UIElement {
         var ops = net.minecraft.resources.RegistryOps.create(com.mojang.serialization.JsonOps.INSTANCE, com.lowdragmc.lowdraglib2.Platform.getFrozenRegistry());
         var compiled = net.minecraft.world.item.crafting.Recipe.CODEC.parse(ops, recipe).getOrThrow();
         drawable = NativeRecipeCatalog.layout(entry.getRecipeId(), serializer, compiled);
-        if (drawable == null) addChild(label(Component.literal("此配方没有可重建的 配方侧栏原生预览；编辑数据保持不变。")));
+        if (drawable == null) addChild(label(Component.literal("此配方暂不支持侧栏预览。")));
         else layout(l -> l.width(drawable.getRect().getWidth()).height(drawable.getRect().getHeight()).flexShrink(0));
     }
-    public boolean isAvailable() { return drawable != null; }
-    @Override public void screenTick() { super.screenTick(); if (isAvailable() && runtime == dev.recipecanvas.recipe.compat.jei.JeiPickerBridge.getRuntime()) drawable.tick(); }
+    private boolean isAvailable() {
+        return drawable != null && runtime == dev.recipecanvas.recipe.compat.jei.JeiPickerBridge.getRuntime();
+    }
+
+    @Override public void screenTick() {
+        super.screenTick();
+        if (isAvailable()) drawable.tick();
+    }
     @Override public void drawBackgroundAdditional(GUIContext context) { draw(context, false); }
     @Override public void drawBackgroundOverlay(GUIContext context) { draw(context, true); }
     private void draw(GUIContext context, boolean overlay) {
-        if (drawable == null || runtime != dev.recipecanvas.recipe.compat.jei.JeiPickerBridge.getRuntime()) return;
+        if (!isAvailable()) return;
         context.pose.pushPose();
         try {
             context.pose.translate(getPositionX(), getPositionY(), 0);
@@ -37,7 +43,7 @@ public final class NativeJeiRecipeView extends UIElement {
         } finally { context.pose.popPose(); }
     }
     public static Button referenceButton(RecipeEntry entry, Supplier<JsonObject> source) {
-        var button = WorkbenchTheme.button("查看 配方侧栏原配方", () -> {});
+        var button = WorkbenchTheme.button("在侧栏查看原配方", () -> {});
         button.setId("native_jei_reference");
         button.setOnClick(event -> {
             var dialog = new Dialog().setTitle("配方侧栏原配方 · 只读参考").darkenBackground().setClickOutsideClose(false);

@@ -20,7 +20,7 @@ public final class WorkbenchRuntimeStatus {
         }
     }
     private static final Map<String, Pending> pending = new LinkedHashMap<>();
-    private static volatile Snapshot snapshot = new Snapshot(0, List.of(), "本次尚未手动应用");
+    private static volatile Snapshot snapshot = new Snapshot(0, List.of(), "");
 
     public static Snapshot current() { return snapshot; }
 
@@ -54,7 +54,7 @@ public final class WorkbenchRuntimeStatus {
         for (var file : before.pending()) {
             if (file.requirement() == Requirement.CLIENT_RESOURCES && pending.remove(file.path(), file)) changed = true;
         }
-        if (changed) publish("客户端资源已重新读取");
+        if (changed) publish("客户端资源已重载");
     }
 
     public static synchronized void finished(String error) {
@@ -64,16 +64,18 @@ public final class WorkbenchRuntimeStatus {
 
     public static synchronized void serverStopped() {
         pending.values().removeIf(change -> change.requirement() == Requirement.RELOAD);
-        publish("本次尚未手动应用");
+        publish("");
     }
 
     private static void publish(String message) {
         long restart = pending.values().stream().filter(change -> change.requirement() == Requirement.RESTART).count();
         long resources = pending.values().stream().filter(change -> change.requirement() == Requirement.CLIENT_RESOURCES).count();
         long reload = pending.size() - restart - resources;
-        if (reload > 0) message += " · " + reload + " 个文件待重载";
-        if (resources > 0) message += " · " + resources + " 个文件待重载客户端资源";
-        if (restart > 0) message += " · " + restart + " 个文件待重启";
-        snapshot = new Snapshot(snapshot.revision() + 1, List.copyOf(pending.values()), message);
+        var status = new java.util.StringJoiner(" · ");
+        if (!message.isBlank()) status.add(message);
+        if (reload > 0) status.add(reload + " 个文件待重载");
+        if (resources > 0) status.add(resources + " 个文件待重载客户端资源");
+        if (restart > 0) status.add(restart + " 个文件需重启游戏");
+        snapshot = new Snapshot(snapshot.revision() + 1, List.copyOf(pending.values()), status.toString());
     }
 }

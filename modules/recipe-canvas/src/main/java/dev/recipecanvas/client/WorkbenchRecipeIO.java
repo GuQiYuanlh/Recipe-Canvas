@@ -13,15 +13,11 @@ import cn.howxu.mmcr.compat.botania.BotaniaBridge;
 import cn.howxu.mmcr.compat.create.CreateBridge;
 import cn.howxu.mmcr.compat.mekanism.MekanismBridge;
 import com.google.gson.*;
-import dev.recipecanvas.recipe.compat.ars_nouveau.MobJarIngredient;
-import dev.recipecanvas.recipe.runtime.ComponentStackIngredient;
 import dev.recipecanvas.recipe.runtime.ItemComponentMatch;
 import dev.recipecanvas.files.RecipeComponentJson;
-import dev.recipecanvas.mmcr.design.MmcrDurabilityInput;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.component.DataComponentType;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceLocation;
@@ -106,16 +102,7 @@ public final class WorkbenchRecipeIO {
         return RecipeComponentJson.encode(MachineRequirement.CODEC, ops, requirement).getAsJsonObject();
     }
 
-    static Ingredient durabilityInput(ItemStack stack) {
-        // The same tool remains eligible as the machine wears it down.
-        var components = stack.getComponentsPatch().split().added().filter(type -> type != DataComponents.DAMAGE);
-        return components.isEmpty() ? Ingredient.of(stack.getItem())
-                : DataComponentIngredient.of(false, components, stack.getItem());
-    }
-
     private static ItemInput machineItemInput(RegistryOps<JsonElement> ops, ItemStack stack) {
-        var mobJar = ItemComponentMatch.mobJarIngredient(stack);
-        if (mobJar != null) return new ItemInput(mobJar, 1, DataComponentPredicateSet.EMPTY, 1);
         var match = ItemComponentMatch.fromStack(stack);
         // MMCR's JEI preview starts from the default item and applies these predicates.
         var constraints = new LinkedHashMap<ResourceLocation, ComponentPredicate>();
@@ -161,8 +148,7 @@ public final class WorkbenchRecipeIO {
         if (input.getCustomIngredient() instanceof DataComponentIngredient component
                 && (component.items().unwrapKey().isPresent() || component.items().size() != 1)) return ItemStack.EMPTY;
         if (input.isCustom()) {
-            if (!(input.getCustomIngredient() instanceof DataComponentIngredient || input.getCustomIngredient() instanceof ComponentStackIngredient
-                    || input.getCustomIngredient() instanceof MobJarIngredient)) return ItemStack.EMPTY;
+            if (!(input.getCustomIngredient() instanceof DataComponentIngredient)) return ItemStack.EMPTY;
         } else if (input.getValues().length != 1 || !(input.getValues()[0] instanceof Ingredient.ItemValue)) return ItemStack.EMPTY;
         var preview = input.getItems();
         if (preview.length != 1) return ItemStack.EMPTY;
@@ -179,12 +165,8 @@ public final class WorkbenchRecipeIO {
         return MachineOutput.RECIPE_ITEM_STACK_CODEC.parse(ops, value).result().orElse(ItemStack.EMPTY);
     }
 
-    static void replaceItem(JsonObject entry, ItemStack stack, boolean output, boolean durability) {
+    static void replaceItem(JsonObject entry, ItemStack stack, boolean output) {
         var ops = RegistryOps.create(JsonOps.INSTANCE, Minecraft.getInstance().level.registryAccess());
-        if (durability) {
-            entry.add("item", RecipeComponentJson.encode(Ingredient.CODEC_NONEMPTY, ops, durabilityInput(stack)));
-            return;
-        }
         if (!output) {
             if (entry.has("components") && ItemStack.isSameItemSameComponents(editableItem(entry, false), stack)) return;
             var encoded = encodeItemInput(ops, stack);
@@ -206,7 +188,7 @@ public final class WorkbenchRecipeIO {
     public static boolean condition(JsonElement entry) {
         if (!entry.isJsonObject() || !entry.getAsJsonObject().has("type")) return true;
         String type = entry.getAsJsonObject().get("type").getAsString();
-        return !List.of("item", MmcrDurabilityInput.KIND, "fluid", "energy", "stress", "mana", "source", "chemical", "heat", "temperature", "high_voltage", "extreme_high_voltage").contains(type.substring(type.indexOf(':') + 1));
+        return !List.of("item", "fluid", "energy", "stress", "mana", "source", "chemical", "heat", "temperature", "high_voltage", "extreme_high_voltage").contains(type.substring(type.indexOf(':') + 1));
     }
 
     public static boolean output(JsonElement entry) {
@@ -244,8 +226,6 @@ public final class WorkbenchRecipeIO {
         for (String key : List.of("id", "item", "fluid")) if (owner.has(key) && owner.get(key).isJsonPrimitive()) return key;
         throw new IllegalArgumentException("No resource field");
     }
-
-    static boolean itemKind(String kind) { return kind.equals("item") || kind.equals(MmcrDurabilityInput.KIND); }
 
     static Registry<?> tagRegistry(String kind) {
         return switch (kind) {
@@ -287,7 +267,7 @@ public final class WorkbenchRecipeIO {
         if (value.isJsonArray()) for (var child : value.getAsJsonArray()) names.add(ingredientSummary(child, kind));
         else if (value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()) {
             var id = ResourceLocation.tryParse(value.getAsString());
-            if (id != null && itemKind(kind) && net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(id)) names.add(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(id).getDefaultInstance().getHoverName().getString());
+            if (id != null && kind.equals("item") && net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(id)) names.add(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(id).getDefaultInstance().getHoverName().getString());
         }
         else if (value.isJsonObject()) for (var field : value.getAsJsonObject().entrySet()) {
             var child = field.getValue();
@@ -297,7 +277,7 @@ public final class WorkbenchRecipeIO {
                 var location = ResourceLocation.tryParse(id);
                 if (field.getKey().equals("tag")) names.add("#" + id);
                 else if (location != null && List.of("id", "item", "fluid", "items").contains(field.getKey())) {
-                    if (itemKind(kind) && net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(location)) names.add(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(location).getDefaultInstance().getHoverName().getString());
+                    if (kind.equals("item") && net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(location)) names.add(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(location).getDefaultInstance().getHoverName().getString());
                     else if (kind.equals("fluid") && net.minecraft.core.registries.BuiltInRegistries.FLUID.containsKey(location)) names.add(new net.neoforged.neoforge.fluids.FluidStack(net.minecraft.core.registries.BuiltInRegistries.FLUID.get(location), 1).getHoverName().getString());
                     else names.add(id);
                 }

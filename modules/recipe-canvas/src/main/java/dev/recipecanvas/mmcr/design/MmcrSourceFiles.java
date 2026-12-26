@@ -36,12 +36,11 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.BlockState;
 
 public final class MmcrSourceFiles {
-   public static final String STARTUP = "kubejs/startup_scripts/mmcr.js";
    private static final String MANAGED_STARTUP = "kubejs/startup_scripts/recipe_canvas/machines/machines.js";
    private static final String MANAGED_STRUCTURE = "kubejs/server_scripts/recipe_canvas/machines/structures.js";
-   static final String RECIPE_OVERRIDES = "kubejs/server_scripts/recipe_canvas/machines/overrides.js";
+   public static final String RECIPE_OVERRIDES = "kubejs/server_scripts/recipe_canvas/machines/overrides.js";
    static final String OVERRIDE_HEADER = "// Recipe Canvas machine overrides.\n";
-   private static final String POOLS = "workbench/mmcr-pools.json";
+   public static final String POOL_METADATA = "config/recipe_canvas/mmcr-pools.json";
    private static final String EMPTY_STARTUP = "MMCREvents.startup(event=>{});\n";
    private static final String EMPTY_STRUCTURE = "MMCREvents.server(event=>{var api=event.getAPI();});\n";
    private static final int LIMIT = 1000000;
@@ -53,7 +52,7 @@ public final class MmcrSourceFiles {
    private static MmcrSourceFiles.CachedCatalog cachedCatalog;
 
    public MmcrSourceFiles(Path root) {
-      this(root, "kubejs/startup_scripts/mmcr.js", "kubejs/server_scripts/machine/mmcr_structures.js", true);
+      this(root, MANAGED_STARTUP, MANAGED_STRUCTURE, true);
    }
 
    private MmcrSourceFiles(Path root, String startup, String structure, boolean discover) {
@@ -124,7 +123,7 @@ public final class MmcrSourceFiles {
       if (startup.isEmpty()) {
          throw new IllegalArgumentException("no safely editable startup source for " + id);
       } else {
-         return new MmcrSourceFiles(this.root, startup, unique(found.structures(), id, "kubejs/server_scripts/recipe_canvas/machines/structures.js"), false);
+         return new MmcrSourceFiles(this.root, startup, unique(found.structures(), id, MANAGED_STRUCTURE), false);
       }
    }
 
@@ -220,8 +219,8 @@ public final class MmcrSourceFiles {
 
          JsonObject names = new JsonObject();
          JsonObject deletedPools = new JsonObject();
-         if (Files.exists(this.path(POOLS))) {
-            JsonObject pools = JsonParser.parseString(this.text(POOLS)).getAsJsonObject();
+         if (Files.exists(this.path(POOL_METADATA))) {
+            JsonObject pools = JsonParser.parseString(this.text(POOL_METADATA)).getAsJsonObject();
             pools.entrySet().forEach(entry -> {
                var metadata = entry.getValue().getAsJsonObject();
                if (metadata.has("deleted") && metadata.get("deleted").getAsBoolean()) deletedPools.addProperty(entry.getKey(), true);
@@ -361,10 +360,7 @@ public final class MmcrSourceFiles {
          MmcrSourceFiles.Locations found = this.locations();
          String id = draft.get("id").getAsString();
          if (!found.startups().containsKey(id) && !found.structures().containsKey(id)) {
-            var files = new MmcrSourceFiles(this.root,
-               Files.exists(this.path(STARTUP)) ? STARTUP : MANAGED_STARTUP,
-               Files.exists(this.path("kubejs/server_scripts/machine/mmcr_structures.js"))
-                  ? "kubejs/server_scripts/machine/mmcr_structures.js" : MANAGED_STRUCTURE, false);
+            var files = new MmcrSourceFiles(this.root, MANAGED_STARTUP, MANAGED_STRUCTURE, false);
             var result = files.previewCreation(draft);
             this.previewAdvanced(result, draft, files);
             return result;
@@ -443,7 +439,7 @@ public final class MmcrSourceFiles {
          if (language != null) {
             String itemName = draft.has("itemName") ? draft.get("itemName").getAsString().strip() : title;
             validateControllerName(itemName);
-            String key = controllerNameKey(machineId, view.getAsJsonArray("properties"));
+            String key = controllerBlockKey(machineId);
             LanguageFile file = languageFile(machineId, language, key);
             view.add("controllerName", controllerNameMetadata(language, key, file, itemName));
             result.addProperty("controllerNameKey", key);
@@ -469,7 +465,7 @@ public final class MmcrSourceFiles {
       JsonObject result = this.open(id);
       try {
          var machineId = ResourceLocation.parse(id);
-         String key = controllerNameKey(machineId, result.getAsJsonArray("properties"), language);
+         String key = controllerBlockKey(machineId);
          LanguageFile file = languageFile(machineId, language, key);
          JsonElement value = file.entries().get(key);
          result.add("controllerName", controllerNameMetadata(language, key, file, value == null ? null : value.getAsString()));
@@ -492,33 +488,6 @@ public final class MmcrSourceFiles {
    private static String controllerBlockKey(ResourceLocation id) {
       String path = MachineControllerSpec.defaultsFor(id).id().getPath();
       return ResourceLocation.fromNamespaceAndPath("mmcr", path).toLanguageKey("block");
-   }
-
-   private static String controllerNameKey(ResourceLocation id, JsonArray properties) {
-      String key = controllerBlockKey(id);
-      // Legacy workbench saves could point the registration at the block's translation key.
-      // Dynamic declarations can also reference it, so use the item-only key when they cannot be inspected.
-      for (JsonElement row : properties.asList().reversed()) {
-         var property = row.getAsJsonObject();
-         if (!MmcrStartupSource.isDisplayNameMethod(property.get("method").getAsString())) continue;
-         if (!property.get("editable").getAsBoolean() || key.equals(property.getAsJsonArray("args").get(0).getAsString())) {
-            return controllerItemOverrideKey(key);
-         }
-         break;
-      }
-      return key;
-   }
-
-   public static String controllerItemOverrideKey(String blockKey) {
-      return blockKey + ".item";
-   }
-
-   private String controllerNameKey(ResourceLocation id, JsonArray properties, String language) throws IOException {
-      String key = controllerNameKey(id, properties);
-      String override = controllerItemOverrideKey(controllerBlockKey(id));
-      if (key.equals(override) || languageFile(id, language, override).entries().has(override)
-            || !language.equals("en_us") && languageFile(id, "en_us", override).entries().has(override)) return override;
-      return key;
    }
 
    private static void validateControllerName(String name) {
@@ -730,7 +699,7 @@ public final class MmcrSourceFiles {
                String name = edit.get("text").getAsString().strip();
                validateControllerName(name);
                var currentId = ResourceLocation.parse(id);
-               String currentKey = controllerNameKey(currentId, MmcrStartupSource.declarations(startup, id), language);
+               String currentKey = controllerBlockKey(currentId);
                var currentFile = languageFile(currentId, language, currentKey);
                if (!currentKey.equals(edit.get("key").getAsString())
                      || !currentFile.path().equals(edit.get("path").getAsString())
@@ -738,9 +707,7 @@ public final class MmcrSourceFiles {
                   throw new IllegalStateException("控制器物品名称来源已变化，请重新打开机器");
                }
                var targetId = draft.has("newId") ? ResourceLocation.parse(draft.get("newId").getAsString()) : currentId;
-               String key = currentKey.equals(controllerItemOverrideKey(controllerBlockKey(currentId)))
-                     ? controllerItemOverrideKey(controllerBlockKey(targetId))
-                     : controllerNameKey(targetId, MmcrStartupSource.declarations(nextStartup, id), language);
+               String key = controllerBlockKey(targetId);
                var targetFile = draft.has("newId") && currentFile.entries().has(currentKey)
                      ? currentFile : languageFile(targetId, language, key);
                addNameTranslation(result, targetFile, key, name);
@@ -904,7 +871,7 @@ public final class MmcrSourceFiles {
 
       JsonObject result = preview("pools", draft);
       if (!draft.getAsJsonObject("pools").isEmpty()) {
-         String before = Files.exists(this.path(POOLS)) ? this.text(POOLS) : "";
+         String before = this.text(POOL_METADATA);
          JsonObject pools = JsonParser.parseString(before.isBlank() ? "{}" : before).getAsJsonObject();
          draft.getAsJsonObject("pools").entrySet().forEach(entry -> {
             if (entry.getValue().getAsJsonObject().has("deleted") && entry.getValue().getAsJsonObject().get("deleted").getAsBoolean()) {
@@ -918,7 +885,7 @@ public final class MmcrSourceFiles {
             pools.add(entry.getKey(), metadata);
          });
          String after = new GsonBuilder().setPrettyPrinting().create().toJson(pools) + "\n";
-         if (!before.equals(after)) addFile(result, POOLS, before, after);
+         if (!before.equals(after)) addFile(result, POOL_METADATA, before, after);
       }
 
       for (Entry<String, JsonObject> entry : bindingsByFile.entrySet()) {
@@ -1096,15 +1063,15 @@ public final class MmcrSourceFiles {
    static Map<String, JsonObject> recipeOverrides(String source) {
       Map<String, JsonObject> result = new LinkedHashMap<>();
       if (source.isBlank()) return result;
-      if (!source.startsWith(OVERRIDE_HEADER.stripTrailing())) throw new IllegalStateException("无法识别 机器配方覆盖文件");
+      if (!source.startsWith(OVERRIDE_HEADER.stripTrailing())) throw new IllegalStateException("无法识别机器配方覆盖文件");
       for (var value : RecipeScriptDocument.parse(source).getAsJsonArray("entries")) {
          var row = value.getAsJsonObject();
          String operation = row.get("operation").getAsString();
          if (!row.has("id") || row.has("filter") || !(operation.equals("REMOVE")
                || operation.equals("REPLACE") && row.get("type").getAsString().equals("mmcr:machine_recipe"))) {
-            throw new IllegalStateException("无法识别 机器配方覆盖条目");
+            throw new IllegalStateException("无法识别机器配方覆盖条目");
          }
-         if (result.put(row.get("id").getAsString(), row) != null) throw new IllegalStateException("重复的 机器配方覆盖条目");
+         if (result.put(row.get("id").getAsString(), row) != null) throw new IllegalStateException("重复的机器配方覆盖条目");
       }
       return result;
    }
@@ -1183,8 +1150,8 @@ public final class MmcrSourceFiles {
          if (registered != null && baseline != null && expressions.equals(dynamicExpressions(baseline))) {
             long dynamic = MmcrStructureLimits.dynamicEntries(registered);
             count += dynamic;
-            if (dynamic == 0L) warnings.add("动态结构尚未加载，机器 重载时会校验完整的同步条目数。");
-         } else warnings.add("动态结构表达式将在 机器 重载时求值并校验完整的同步条目数。");
+            if (dynamic == 0L) warnings.add("动态结构尚未加载，机器重载时会校验完整的同步条目数。");
+         } else warnings.add("动态结构表达式将在机器重载时求值并校验完整的同步条目数。");
       }
       MmcrStructureLimits.validateCount(count, MmcrStructureLimits.syncLimit());
    }
@@ -1353,9 +1320,6 @@ public final class MmcrSourceFiles {
          requireWritable(path);
          addFile(result, path, before, MmcrUpgradeSource.write(before, group.getValue()));
       }
-      var warnings = new JsonArray();
-      warnings.add("升级注册写入启动脚本，重启后生效。");
-      result.add("warnings", warnings);
       result.addProperty("restartRequired", true);
       result.addProperty("manualReloadRequired", false);
       return result;
@@ -1440,19 +1404,19 @@ public final class MmcrSourceFiles {
       return switch (method) {
          case "createLevelType" -> MachineLevelRegistry.getType(id) != null;
          case "createLevel" -> MachineLevelRegistry.getLevel(id) != null;
-         default -> throw new IllegalArgumentException("不支持的 机器 注册项：" + method);
+         default -> throw new IllegalArgumentException("不支持的机器注册项：" + method);
       };
    }
 
    private static void validateAdvancedRegistration(JsonObject row, Map<String, JsonObject> registrations) {
       String method = row.get("method").getAsString();
       if (method.equals("createLevelType")) return;
-      if (!method.equals("createLevel")) throw new IllegalArgumentException("不支持的 机器 注册项：" + method);
+      if (!method.equals("createLevel")) throw new IllegalArgumentException("不支持的机器注册项：" + method);
       String id = row.get("id").getAsString();
       String type = row.get("type").getAsString();
       var typeId = ResourceLocation.parse(type);
       if (MachineLevelRegistry.getType(typeId) == null && !registrations.containsKey("createLevelType " + type))
-         throw new IllegalArgumentException("未找到 机器 等级类型：" + type);
+         throw new IllegalArgumentException("未找到机器等级类型：" + type);
       int priority = levelPriority(row);
       var state = levelState(row);
       for (var other : registrations.values()) {
@@ -1597,7 +1561,6 @@ public final class MmcrSourceFiles {
    public JsonObject save(JsonObject submitted) throws IOException {
       synchronized (FileTransactions.class) {
          WorkbenchReload.requireIdle();
-         LegacyMmcrJournal.check(transactions);
          String kind = submitted.get("kind").getAsString();
          JsonObject draft = submitted.getAsJsonObject("draft");
          JsonObject actual = switch (kind) {
@@ -1618,7 +1581,7 @@ public final class MmcrSourceFiles {
             JsonObject file = entry.getAsJsonObject();
             String relative = file.get("path").getAsString();
             if (hashes.putIfAbsent(relative, file.get("hash").getAsString()) != null) {
-               throw new IOException("机器 预览中有重复目标：" + relative);
+               throw new IOException("机器预览中有重复目标：" + relative);
             }
             boolean delete = file.has("delete") && file.get("delete").getAsBoolean();
             writes.put(relative, delete ? null : file.get("after").getAsString().getBytes(StandardCharsets.UTF_8));
@@ -1630,7 +1593,7 @@ public final class MmcrSourceFiles {
          if (!writes.isEmpty()) {
             String operation = transactions.commit("mmcr-" + kind, writes, hashes, checkedSources);
             result.addProperty("operation", operation);
-            dev.recipecanvas.files.WorkbenchRuntimeStatus.savedSources("MMCR", operation, List.copyOf(writes.keySet()), actual.get("restartRequired").getAsBoolean());
+            dev.recipecanvas.files.WorkbenchRuntimeStatus.savedSources("机器", operation, List.copyOf(writes.keySet()), actual.get("restartRequired").getAsBoolean());
          }
          result.addProperty("saved", !writes.isEmpty());
          cachedCatalog = null;
@@ -1643,7 +1606,7 @@ public final class MmcrSourceFiles {
    }
 
    private String catalogRevision() throws IOException {
-      StringBuilder revision = new StringBuilder(transactions.hash(POOLS)).append('\0').append(transactions.hash(MmcrRecipeInformation.PATH));
+      StringBuilder revision = new StringBuilder(POOL_METADATA).append('\0').append(transactions.hash(POOL_METADATA)).append('\0').append(transactions.hash(MmcrRecipeInformation.PATH));
       for (String directory : List.of("kubejs/startup_scripts", "kubejs/server_scripts", "kubejs/data", "kubejs/assets")) {
          Path folder = path(directory);
          if (!Files.isDirectory(folder)) continue;

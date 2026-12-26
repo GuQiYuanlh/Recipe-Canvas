@@ -41,7 +41,7 @@ public final class MmcrStructureLimits {
 
    static void coordinates(int x, int y, int z) {
       if (x < -33_554_432 || x > 33_554_431 || y < -2048 || y > 2047 || z < -33_554_432 || z > 33_554_431) {
-         throw new IllegalArgumentException("结构坐标超出 机器 同步所用 BlockPos 坐标范围：" + x + ", " + y + ", " + z);
+         throw new IllegalArgumentException("结构坐标超出机器同步所用 BlockPos 坐标范围：" + x + ", " + y + ", " + z);
       }
    }
 
@@ -78,6 +78,6 @@ public final class MmcrStructureLimits {
    }
 
    static void validateCount(long count, int limit) {
-      if (count > limit) throw new IllegalArgumentException("结构匹配条目 " + count + " 超过 机器 服务端同步上限 " + limit);
+      if (count > limit) throw new IllegalArgumentException("结构匹配条目 " + count + " 超过机器服务端同步上限 " + limit);
    }
 }

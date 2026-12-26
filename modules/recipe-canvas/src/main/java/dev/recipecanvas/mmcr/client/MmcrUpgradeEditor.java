@@ -24,7 +24,7 @@ final class MmcrUpgradeEditor {
     private static final String ITEM = "registerModifierItem";
     private static final String LIMIT = "limitModifierItems";
     private static final Map<String, String> STACKING = Map.of(
-        "unique", "只生效一次", "add", "按数量叠加 · 比例加算", "multiply", "按数量叠加 · 比例连乘", "legacy", "原生旧版叠加");
+        "unique", "只生效一次", "add", "按数量叠加 · 比例加算", "multiply", "按数量叠加 · 比例连乘");
     private final Map<String, JsonObject> changes = new LinkedHashMap<>();
 
     private final ArrayDeque<Map<String, JsonObject>> undo = new ArrayDeque<>();
@@ -222,9 +222,7 @@ final class MmcrUpgradeEditor {
         var id = textField(currentId, ignored -> {});
         id.setId("mmcr_upgrade_effect_id").setActive(previous == null);
         var modes = new LinkedHashMap<String, String>();
-        for (String mode : List.of("unique", "add", "multiply", "legacy")) {
-            if (!mode.equals("legacy") || previous != null && previous.get("stacking").getAsString().equals("legacy")) modes.put(mode, STACKING.get(mode));
-        }
+        for (String mode : List.of("unique", "add", "multiply")) modes.put(mode, STACKING.get(mode));
         var stacking = new LinkedHashSet<String>();
         stacking.add(previous == null ? "unique" : previous.get("stacking").getAsString());
         var oldLimit = rows(catalog, LIMIT).stream().filter(row -> row.has("id") && row.get("id").getAsString().equals(currentId)).findFirst().orElse(null);

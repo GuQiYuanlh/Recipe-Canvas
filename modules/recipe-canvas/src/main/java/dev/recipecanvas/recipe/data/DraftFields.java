@@ -12,7 +12,6 @@ public final class DraftFields {
         field(RecipeOutputData.class, RecipeOutputData::empty);
         field(FluidIngredientData.class, FluidIngredientData::empty);
         field(dev.recipecanvas.recipe.data.vanilla.ShapedKeyEntry.class, dev.recipecanvas.recipe.data.vanilla.ShapedKeyEntry::new);
-        field(dev.recipecanvas.recipe.data.vanilla.CraftingRemainderRule.class, dev.recipecanvas.recipe.data.vanilla.CraftingRemainderRule::new);
     }
     private static <T> void field(Class<T> model, Supplier<T> empty) {
         var coding = CustomDirectAccessor.builder(model);

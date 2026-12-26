@@ -3,8 +3,6 @@ minecraft:blasting	minecraft:blast_furnace		1
 minecraft:smoking	minecraft:smoker		1
 minecraft:campfire_cooking	minecraft:campfire		1
 minecraft:stonecutting	minecraft:stonecutter		1
-recipe_canvas:anvil	minecraft:anvil		1
-recipe_canvas:brewing	minecraft:brewing_stand		1
 touhou_little_maid:altar_recipe	touhou_little_maid:altar	touhou_little_maid:altar_recipe_serializers	0
 powah:energizing	powah:energizing		1
 molecularmanipulator:matter_fabrication	molecularmanipulator:matter_fabrication		1

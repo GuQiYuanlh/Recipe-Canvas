@@ -86,7 +86,6 @@ final class OmniSequenceResearchEditor {
 
     boolean edits(RecipeEntry candidate) { return entry == candidate; }
     void openLinks() { checked(() -> select(Page.LINKS)); }
-    String subject() { return Component.translatable(research.has("title") ? research.get("title").getAsString() : entry.getRecipeId().toString()).getString(); }
 
     private void readDraft() {
         root = JsonParser.parseString(data.getRecipeJson()).getAsJsonObject();

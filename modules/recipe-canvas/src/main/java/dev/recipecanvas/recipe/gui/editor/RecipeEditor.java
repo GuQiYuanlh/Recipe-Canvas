@@ -10,6 +10,8 @@ import com.lowdragmc.lowdraglib2.editor.project.IProject;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
+import com.lowdragmc.lowdraglib2.gui.ui.data.TextWrap;
+import com.lowdragmc.lowdraglib2.gui.ui.data.Vertical;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Dialog;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Menu;
@@ -18,6 +20,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.TextArea;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvent;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
+import com.lowdragmc.lowdraglib2.gui.ui.rendering.batch.UIDrawBatcher;
 import com.lowdragmc.lowdraglib2.gui.ui.utils.KeyState;
 import com.lowdragmc.lowdraglib2.gui.util.TreeBuilder;
 import dev.recipecanvas.recipe.data.RecipeEntry;
@@ -28,7 +31,9 @@ import dev.recipecanvas.client.WorkbenchDialogs;
 import dev.recipecanvas.client.WorkbenchTheme;
 import dev.recipecanvas.files.RecipeDocuments;
 import dev.recipecanvas.files.WorkbenchRuntimeStatus.SaveSequence;
+import dev.vfyjxf.taffy.style.AlignItems;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -52,7 +57,6 @@ public final class RecipeEditor extends UIElement {
         public abstract void save();
         public abstract void review();
         public abstract void focusDirectorySearch();
-        public abstract String subject();
         public abstract void saveAll(Runnable onSuccess);
         public abstract boolean isBusy();
         public abstract void pollRequest();
@@ -67,7 +71,7 @@ public final class RecipeEditor extends UIElement {
     private SectionView mmcr;
     private final com.lowdragmc.lowdraglib2.gui.ui.elements.Label fileStatus = RecipeEditorUi.label(Component.literal("配方画布"));
     private int statusTicks;
-    private boolean openMachinesOnFirstTick;
+    private boolean activateMachinesOnFirstTick;
     private String saveStatus = "";
     private SaveSequence saveSequence;
     SaveSequence closingSequence() { return saveSequence; }
@@ -105,22 +109,14 @@ public final class RecipeEditor extends UIElement {
     private final WorkbenchPreferences preferences = WorkbenchPreferences.load();
     private final boolean hasJei = RecipeCanvasMod.isJeiLoaded();
     private final UIElement workArea = RecipeEditorUi.column().setId("workbench_area");
-    private final UIElement menuContainer = RecipeEditorUi.row();
-    private Button fileMenuButton;
+    private final Button fileMenuButton = WorkbenchTheme.button("文件 ▾", () -> {});
     private final UIElement directory = RecipeEditorUi.column();
     private final UIElement main = RecipeEditorUi.column();
-    private final com.lowdragmc.lowdraglib2.gui.ui.elements.Label subject = RecipeEditorUi.sectionTitle("配方目录");
     private final Button directoryToggle = WorkbenchTheme.icon(Glyph.LEFT, "目录", this::toggleDirectory);
     private final Button inspectorToggle = WorkbenchTheme.icon(Glyph.RIGHT, "属性", () -> {
         if (isResearchSection()) researchTree.toggleInspector();
         else if (getCurrentProject() instanceof RecipeProject project) project.getWorkbenchView().toggleInspector();
     });
-    private final UIElement primaryFileActions = RecipeEditorUi.row();
-    private final Button newFile = WorkbenchTheme.button(Component.translatable("recipe_canvas.files.new"),
-            () -> openWorkbenchProject(new RecipeProject(), null));
-    private final Button openFile = WorkbenchTheme.button(Component.translatable("recipe_canvas.files.open"), this::openRecipeScript);
-    private final Button fileHistory = WorkbenchTheme.button(Component.translatable("recipe_canvas.files.history"),
-            this::openCurrentHistory);
     private boolean recipeDirectoryCollapsed;
     private boolean researchDirectoryCollapsed;
     private boolean machineDirectoryCollapsed;
@@ -129,43 +125,41 @@ public final class RecipeEditor extends UIElement {
     private RecipeProject currentProject;
     private File currentProjectFile;
     private boolean sidebarReady;
+    private Dialog ingredientDialog;
     private static boolean scaledEditorOpen;
 
-    public RecipeEditor() {
+    private RecipeEditor(boolean machines) {
         setId("recipe_canvas");
         setFocusable(true);
         layout(layout -> layout.widthPercent(100).heightPercent(100));
         workArea.layout(layout -> layout.heightPercent(100).minWidth(0).paddingAll(4).gapAll(4));
         workArea.style(style -> style.backgroundTexture(WorkbenchTheme.PANEL));
         var header = RecipeEditorUi.row().layout(layout -> layout.widthPercent(100).gapAll(4)
-                .flexWrap(dev.vfyjxf.taffy.style.FlexWrap.WRAP));
-        menuContainer.layout(layout -> layout.flexShrink(0).minWidth(0).gapAll(4)
-                .flexWrap(dev.vfyjxf.taffy.style.FlexWrap.WRAP));
-        initMenus();
-        primaryFileActions.setId("workbench_primary_file_actions").layout(layout -> layout.gapAll(4)
-                .minWidth(0).flexWrap(dev.vfyjxf.taffy.style.FlexWrap.WRAP));
-        primaryFileActions.addChildren(newFile.setId("workbench_new_file"), openFile.setId("workbench_open_file"),
-                fileHistory.setId("workbench_history"));
-        header.addChildren(menuContainer, primaryFileActions, fileControls.source,
+                .alignItems(AlignItems.CENTER).flexWrap(dev.vfyjxf.taffy.style.FlexWrap.WRAP));
+        fileMenuButton.setId("workbench_file_menu_button");
+        fileMenuButton.layout(layout -> layout.flexShrink(0));
+        fileMenuButton.setOnClick(event -> openFileMenu(event.currentElement));
+        header.addChildren(fileMenuButton, fileControls.source,
                 WorkbenchTheme.icon(Glyph.SETTINGS, "设置", this::openSettingsPanel).setId("workbench_settings"),
                 WorkbenchTheme.icon(Glyph.MINIMIZE, "暂回游戏 · 保留工作台", this::suspendWorkbench).setId("workbench_suspend"),
                 WorkbenchTheme.icon(Glyph.CLOSE, "关闭配方画布", this::exit).setId("workbench_close"));
         var toolbar = RecipeEditorUi.row().layout(layout -> layout.flexWrap(dev.vfyjxf.taffy.style.FlexWrap.WRAP)
                 .gapAll(4).widthPercent(100));
-        menuContainer.addChild(navigation("配方", () -> {}));
+        toolbar.addChildren(directoryToggle, navigation("配方", () -> {
+            selectSection("配方");
+            restoreRecipeScript();
+        }));
         if (RecipeCanvasMod.isResearchLoaded()) {
-            var research = navigation("研究", () -> {});
+            var research = navigation("研究", () -> selectSection("研究"));
             research.setText(Component.translatable("recipe_canvas.research.title"));
-            menuContainer.addChild(research.setId("workbench_open_research"));
+            toolbar.addChild(research.setId("workbench_open_research"));
         }
-        if (RecipeCanvasMod.isMmcrLoaded()) menuContainer.addChild(navigation("机器", () -> openMmcr("")));
+        if (RecipeCanvasMod.isMmcrLoaded()) toolbar.addChild(navigation("机器", () -> openMmcr("")));
         toolbar.layout(layout -> layout.alignItems(dev.vfyjxf.taffy.style.AlignItems.CENTER).paddingAll(3));
         toolbar.style(style -> style.backgroundTexture(new com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture(WorkbenchTheme.EDITOR_COLOR)));
-        subject.setId("workbench_subject").layout(layout -> layout.flex(1).minWidth(0).paddingHorizontal(4));
-        subject.textStyle(style -> style.adaptiveWidth(false));
-        subject.setOverflowVisible(false);
         inspectorToggle.setId("workbench_inspector_toggle");
-        toolbar.addChildren(directoryToggle, subject, inspectorToggle, revertDraft.setId("workbench_revert_draft"),
+        toolbar.addChildren(new UIElement().layout(layout -> layout.flexGrow(1).minWidth(0)),
+                inspectorToggle, revertDraft.setId("workbench_revert_draft"),
                 reviewDraft.setId("workbench_review_draft"), fileControls.actions);
         var body = RecipeEditorUi.row().layout(layout -> layout.flex(1).minHeight(0).widthPercent(100).gapAll(4));
         directory.layout(layout -> layout.maxWidth(184).heightPercent(100));
@@ -173,7 +167,7 @@ public final class RecipeEditor extends UIElement {
         directoryToggle.setId("workbench_recipe_sidebar_toggle");
         body.addChildren(directory, main);
         fileStatus.layout(layout -> layout.height(15).flex(1).minWidth(0).paddingHorizontal(3));
-        fileStatus.textStyle(style -> style.adaptiveWidth(false));
+        fileStatus.textStyle(style -> style.adaptiveWidth(false).textAlignVertical(Vertical.CENTER));
         fileStatus.setOverflowVisible(false);
         var footer = RecipeEditorUi.row().layout(layout -> layout.widthPercent(100).gapAll(4)
                 .alignItems(dev.vfyjxf.taffy.style.AlignItems.CENTER)).addChild(fileStatus);
@@ -194,9 +188,9 @@ public final class RecipeEditor extends UIElement {
                 dev.recipecanvas.recipe.compat.jei.BrowserIntegration.routeGhostIngredient(this, event);
             }, true);
         }
-        openMachinesOnFirstTick = preferences.mmcrPage && RecipeCanvasMod.isMmcrLoaded();
         loadNewProject(new RecipeProject(), null);
-        selectSection("配方");
+        if ((machines || preferences.mmcrPage) && RecipeCanvasMod.isMmcrLoaded()) prepareMachinePage();
+        else selectSection("配方");
     }
 
     public IProject getCurrentProject() { return currentProject; }
@@ -216,12 +210,16 @@ public final class RecipeEditor extends UIElement {
     }
 
     public int workAreaLeft(int screenWidth) {
-        return sidebarReady && directoryCollapsed() && screenWidth >= 700 ? 104 : 0;
+        return sidebarReady && (directoryCollapsed() || ingredientDialog != null)
+                ? Math.min(screenWidth / 4, Math.clamp(screenWidth / 6, 54, 104)) : 0;
+    }
+
+    private int workAreaRight(int screenWidth) {
+        return sidebarReady ? Math.min(screenWidth / 3, Math.clamp(screenWidth / 5, 78, 168)) : 0;
     }
 
     public int workAreaWidth(int screenWidth) {
-        int right = sidebarReady ? Math.min(screenWidth / 3, Math.clamp(screenWidth / 5, 78, 168)) : 0;
-        return Math.max(1, screenWidth - right - workAreaLeft(screenWidth));
+        return Math.max(1, screenWidth - workAreaRight(screenWidth) - workAreaLeft(screenWidth));
     }
 
     public UIElement workArea() { return workArea; }
@@ -259,7 +257,19 @@ public final class RecipeEditor extends UIElement {
 
     private void layoutWorkArea(int screenWidth) {
         sidebarReady = hasJei && MaterialPicker.isReady();
-        workArea.layout(layout -> layout.marginLeft(workAreaLeft(screenWidth)).width(workAreaWidth(screenWidth)));
+        int left = workAreaLeft(screenWidth);
+        int right = workAreaRight(screenWidth);
+        workArea.layout(layout -> layout.marginLeft(left).width(workAreaWidth(screenWidth)));
+        if (ingredientDialog != null) {
+            ingredientDialog.layout(layout -> layout.paddingLeft(left).paddingRight(right));
+            // Use the measured screen width for this dialog so its columns fill the JEI-safe area.
+            ingredientDialog.overlay.layout(layout -> layout.minWidth(0).width(Math.max(1, screenWidth - left - right - 16)));
+        }
+    }
+
+    public void setIngredientDialog(Dialog dialog) {
+        ingredientDialog = dialog;
+        if (getModularUI() != null) layoutWorkArea(getModularUI().getScreenWidth());
     }
 
     private void toggleDirectory() {
@@ -298,7 +308,7 @@ public final class RecipeEditor extends UIElement {
         if (fileDialogOpen || saveSequence != null) return;
         flushField();
         if (mmcr != null && mmcr.isBusy()) {
-            notifyStatus("请等待 机器 操作完成", true);
+            notifyStatus("请等待机器操作完成", true);
             return;
         }
         var changes = dirtySections();
@@ -375,7 +385,8 @@ public final class RecipeEditor extends UIElement {
     }
 
     private com.lowdragmc.lowdraglib2.gui.ui.elements.Button navigation(String title, Runnable action) {
-        var button = dev.recipecanvas.client.WorkbenchTheme.button(title, () -> { selectSection(title); action.run(); });
+        var button = WorkbenchTheme.button(title, action);
+        button.layout(layout -> layout.height(22).minWidth(40).paddingHorizontal(7));
         navigationButtons.put(title, button);
         return button;
     }
@@ -398,6 +409,7 @@ public final class RecipeEditor extends UIElement {
             if (name.equals(title)) button.addClass("selected"); else button.removeClass("selected");
         });
         refreshSidebarViews();
+        navigationButtons.values().forEach(this::applyWorkbenchTheme);
     }
 
     public void refreshSidebarViews() {
@@ -418,19 +430,26 @@ public final class RecipeEditor extends UIElement {
         directoryToggle.style(style -> style.tooltips(Component.literal(collapsed ? "展开目录 · Ctrl+F" : "收起目录")));
     }
 
-    private static void showView(UIElement container, UIElement view) {
+    private void showView(UIElement container, UIElement view) {
         if (view != null && view.getParent() == container) return;
         container.clearAllChildren();
         if (view != null) {
             view.layout(layout -> layout.widthPercent(100).heightPercent(100).minHeight(0).minWidth(0));
             container.addChild(view);
+            applyWorkbenchTheme(view);
         }
+    }
+
+    private void prepareMachinePage() {
+        if (mmcr == null) mmcr = dev.recipecanvas.mmcr.client.MmcrEditorView.create(this);
+        selectSection("机器");
+        activateMachinesOnFirstTick = true;
     }
 
     public void openMmcr(String id) {
         if (!RecipeCanvasMod.isMmcrLoaded()) return;
-        if (mmcr == null) mmcr = dev.recipecanvas.mmcr.client.MmcrEditorView.create(this);
-        selectSection("机器");
+        prepareMachinePage();
+        activateMachinesOnFirstTick = false;
         mmcr.activate();
         if (!id.isBlank()) mmcr.open(id);
     }
@@ -442,7 +461,6 @@ public final class RecipeEditor extends UIElement {
             if (mmcr != null) mmcr.importRecipe(id.toString());
             return;
         }
-        openMachinesOnFirstTick = false;
         restoreRecipeScript = false;
         selectSection("配方");
         // A script may have moved or started overriding a JAR recipe without a data reload.
@@ -686,6 +704,7 @@ public final class RecipeEditor extends UIElement {
     }
 
     private void replaceWorkbenchProject(RecipeProject project, File file) {
+        restoreRecipeScript = false;
         var navigation = currentProject == null ? null : currentProject.getNavigationView();
         boolean readingFiles = navigation == null || navigation.isReadingFiles();
         float directoryScroll = navigation == null ? 0 : navigation.directoryScroll();
@@ -714,11 +733,9 @@ public final class RecipeEditor extends UIElement {
         if (view != null) { view.save(); return true; }
         if (isResearchSection()) {
             if (researchDirty()) saveResearchProject(researchProject, null);
-            else notifyStatus("没有需要保存的改动", false);
             return true;
         }
-        if (isCurrentProjectDirty()) { saveProject(null); return true; }
-        notifyStatus("没有需要保存的改动", false);
+        if (isCurrentProjectDirty()) saveProject(null);
         return true;
     }
 
@@ -812,48 +829,30 @@ public final class RecipeEditor extends UIElement {
             saveResearchOverride(project, onFinish);
             return;
         }
-        final RecipeSaveTargets targets;
         try {
-            targets = RecipeSaveTargets.inspect(project);
+            RecipeSaveTargets.validateScript(project);
         } catch (java.io.IOException | RuntimeException failure) {
-            notifyStatus(failure.getMessage(), true);
+            notifyStatus("无法保存配方脚本：" + failure.getMessage(), true);
             return;
         }
         Runnable create = () -> chooseScript("新建 KubeJS 配方脚本", defaultFile.getName(), target ->
                 previewRecipeSave(project, target, false, onFinish));
-        var dataId = targets.dataId();
-        boolean scriptAvailable = targets.scriptRestriction().isEmpty();
-        if (dataId == null && !scriptAvailable) {
-            notifyStatus("JSON：" + targets.dataRestriction() + "；KJS：" + targets.scriptRestriction(), true);
+        if (project.sourcePath != null) {
+            create.run();
             return;
         }
-        if (project.sourcePath != null && dataId == null) { create.run(); return; }
-        var dialog = dev.recipecanvas.client.WorkbenchDialogs.form("选择配方保存位置");
+        var dialog = WorkbenchDialogs.form("保存配方");
         dialog.setId("workbench_recipe_save_target");
-        if (!scriptAvailable) {
-            WorkbenchDialogs.scrollForm(dialog).addChild(RecipeEditorUi.label(Component.literal(
-                    "KubeJS 脚本暂不可用 · " + targets.scriptRestriction()))
-                    .textStyle(style -> style.textWrap(com.lowdragmc.lowdraglib2.gui.ui.data.TextWrap.WRAP))
-                    .layout(layout -> layout.widthPercent(100).minWidth(0)));
-        }
+        var options = WorkbenchDialogs.scrollForm(dialog);
+        options.addChild(WorkbenchDialogs.entry("新建脚本", "创建一个 KubeJS 配方脚本", () -> {
+            dialog.close();
+            create.run();
+        }).setId("workbench_recipe_save_new").addClass("primary"));
+        options.addChild(WorkbenchDialogs.entry("追加到现有脚本", "将配方添加到所选 KubeJS 脚本", () -> {
+            dialog.close();
+            chooseScript("选择目标 KubeJS 配方脚本", null, target -> previewRecipeSave(project, target, true, onFinish));
+        }).setId("workbench_recipe_save_append"));
         dialog.addButton(WorkbenchTheme.button("取消", dialog::close));
-        if (dataId != null) {
-            dialog.addButton(WorkbenchTheme.button("保存到 KubeJS 数据目录", () -> {
-                dialog.close();
-                saveDataPackRecipe(project, dataId, dev.recipecanvas.files.RecipeSource.DATA, onFinish);
-            }).setId("workbench_recipe_save_data"));
-            if (!targets.worldRoots().isEmpty()) dialog.addButton(WorkbenchTheme.button("保存到当前存档数据包…", () -> {
-                dialog.close();
-                chooseWorldRecipeDataPack(project, targets, onFinish);
-            }).setId("workbench_recipe_save_world_data"));
-        }
-        if (scriptAvailable) {
-            if (project.sourcePath == null) dialog.addButton(WorkbenchTheme.button("追加到现有脚本", () -> {
-                dialog.close();
-                chooseScript("选择要追加的 KubeJS 配方脚本", null, target -> previewRecipeSave(project, target, true, onFinish));
-            }));
-            dialog.addButton(WorkbenchTheme.button("新建脚本", () -> { dialog.close(); create.run(); }).addClass("primary"));
-        }
         dialog.show(getModularUI());
     }
 
@@ -863,17 +862,6 @@ public final class RecipeEditor extends UIElement {
             var target = game.resolve(dev.recipecanvas.files.RecipeSource.dataTarget(root, id));
             previewRecipeSave(project, target.toFile(), false, onFinish);
         } catch (IllegalArgumentException failure) { notifyStatus(failure.getMessage(), true); }
-    }
-
-    private void chooseWorldRecipeDataPack(RecipeProject project, RecipeSaveTargets targets, Runnable onFinish) {
-        var packs = new java.util.LinkedHashMap<java.nio.file.Path, String>();
-        for (var path : targets.worldRoots())
-            packs.put(path, path.getParent().getFileName().toString());
-        dev.recipecanvas.recipe.gui.editor.MaterialPicker.showChoices(getModularUI(), "选择数据包", List.copyOf(packs.keySet()),
-                path -> Component.literal(packs.get(path)), path -> path.toString(),
-                path -> com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture.EMPTY, path -> {
-                    saveDataPackRecipe(project, targets.dataId(), path, onFinish);
-                });
     }
 
     private void revertCurrentDraft() {
@@ -924,8 +912,8 @@ public final class RecipeEditor extends UIElement {
                             currentProjectFile = project.sourcePath.toFile();
                             rememberRecipeScript();
                         }
-                        notifySaved(false);
-                    } else notifyStatus("文件内容无变化，未写入", false);
+                    }
+                    clearSaveStatus();
                     if (onFinish != null) onFinish.run();
                 } catch (RecipeProjectType.RefreshFailure error) {
                     notifyStatus(error.getMessage(), true);
@@ -958,7 +946,10 @@ public final class RecipeEditor extends UIElement {
         if (fileDialogOpen) return;
         final File directory;
         try {
-            directory = RecipeProjectType.TYPE.getRootSavePath(getCurrentProject(), null);
+            var root = RecipeProjectType.TYPE.getRootSavePath(getCurrentProject(), null);
+            directory = suggestedName == null ? root : new File(root, RecipeCanvasMod.ID);
+            if (!directory.isDirectory() && !directory.mkdirs())
+                throw new IllegalStateException("无法创建配方画布脚本目录：" + directory);
         } catch (RuntimeException failure) {
             notifyStatus(failure.getMessage(), true);
             return;
@@ -1135,16 +1126,18 @@ public final class RecipeEditor extends UIElement {
         return recipeCatalog.defines(id);
     }
 
-    public void notifySaved(boolean restart) {
-        notifyStatus(restart ? "已保存 · 需重启生效" : "已保存 · 待重载", false);
+    public void clearSaveStatus() {
+        saveStatus = "";
     }
 
     void rebindRecipeFile(java.io.File file) { currentProjectFile = file; }
 
     public void notifyStatus(String message, boolean error) {
-        if (error && saveSequence != null) message = finishSequence(message);
-        saveStatus = message;
-        if (error) Dialog.showNotification(message, 4).show(getModularUI());
+        if (error) {
+            if (saveSequence != null) message = finishSequence(message);
+            clearSaveStatus();
+            Dialog.showNotification(message, 6).show(getModularUI());
+        } else saveStatus = message;
     }
 
     private String finishSequence(String reason) {
@@ -1242,9 +1235,19 @@ public final class RecipeEditor extends UIElement {
         dialog.contentContainer.layout(layout -> layout.flex(1).minHeight(0));
         var body = WorkbenchDialogs.scrollForm(dialog);
         var updated = preferences.copy();
+        int availableScale = viewportScale(Minecraft.getInstance().getWindow());
+        var scales = java.util.stream.IntStream.rangeClosed(-1, Math.max(availableScale, 3)).boxed()
+                .collect(java.util.stream.Collectors.toCollection(java.util.ArrayList::new));
+        if (!scales.contains(updated.screenScale)) scales.add(updated.screenScale);
+        var scale = RecipeEditorUi.selector(scales, updated.screenScale, value -> Component.literal(switch (value) {
+            case -1 -> "跟随游戏";
+            case 0 -> "自动";
+            default -> value + "×";
+        }), value -> updated.screenScale = value);
+        scale.setId("workbench_settings_scale").style(style -> style.tooltips(Component.literal("窗口较小时会降低倍率，保留编辑空间。")));
         var drafts = new Switch().setOn(updated.keepDrafts, false).setOnSwitchChanged(value -> updated.keepDrafts = value);
         drafts.setId("workbench_settings_drafts").style(style -> style.tooltips(Component.literal("关闭时保留未保存的草稿，不再询问")));
-        body.addChildren(settingsRow("保留草稿", RecipeEditorUi.row().addChild(drafts)),
+        body.addChildren(settingsRow("界面缩放", scale), settingsRow("保留草稿", RecipeEditorUi.row().addChild(drafts)),
                 RecipeEditorUi.sectionTitle("快捷键"),
                 updated.shortcutField("关闭工作台", EditorActions.CLOSE_EDITOR),
                 updated.shortcutField("保存", EditorActions.SAVE),
@@ -1254,7 +1257,7 @@ public final class RecipeEditor extends UIElement {
         dialog.addButton(WorkbenchTheme.button(Component.translatable("gui.cancel"), dialog::close));
         dialog.addButton(WorkbenchTheme.button(Component.translatable("gui.done"), () -> {
             if (updated.hasShortcutConflict()) {
-                error.setText(Component.literal(hasJei ? "快捷键重复，或占用了 配方侧栏的 Ctrl+O" : "快捷键重复")).setDisplay(true);
+                error.setText(Component.literal(hasJei ? "快捷键重复，或占用了配方侧栏的 Ctrl+O" : "快捷键重复")).setDisplay(true);
                 return;
             }
             preferences.apply(updated);
@@ -1286,9 +1289,18 @@ public final class RecipeEditor extends UIElement {
         return row;
     }
 
-    private static double viewportScale(com.mojang.blaze3d.platform.Window window) {
+    private static int viewportScale(com.mojang.blaze3d.platform.Window window) {
         // Reserve enough logical space for the editor and the native ingredient list.
         return Math.max(1, Math.min(window.getWidth() / 560, window.getHeight() / 310));
+    }
+
+    private double editorScale(Minecraft client) {
+        int available = viewportScale(client.getWindow());
+        return switch (preferences.screenScale) {
+            case -1 -> Math.min(available, gameScale(client));
+            case 0 -> available;
+            default -> Math.min(available, preferences.screenScale);
+        };
     }
 
     private static double gameScale(Minecraft client) {
@@ -1299,6 +1311,16 @@ public final class RecipeEditor extends UIElement {
         private WorkbenchScreen(com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerScreen original) {
             super(original.getMenu(), Minecraft.getInstance().player.getInventory(), original.getTitle());
         }
+
+        @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+            // LDLib2's batch planner can lose sync when flushing text in this screen.
+            UIDrawBatcher.suspend();
+            try {
+                super.render(graphics, mouseX, mouseY, partialTick);
+            } finally {
+                UIDrawBatcher.resume();
+            }
+        }
     }
 
     public static Class<? extends com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerScreen> screenType() {
@@ -1306,6 +1328,7 @@ public final class RecipeEditor extends UIElement {
     }
 
     @Override public void initScreen(int width, int height) {
+        restoreRecipeScript();
         workbenchTheme.apply(this);
         super.initScreen(width, height);
         layoutWorkArea(width);
@@ -1317,13 +1340,10 @@ public final class RecipeEditor extends UIElement {
         if (sidebarReady != (hasJei && MaterialPicker.isReady())) layoutWorkArea(getModularUI().getScreenWidth());
         if (getModularUI().getFocusedElement() == null) getModularUI().requestFocus(this);
         if (jeiSelection != null && Minecraft.getInstance().screen != jeiSelectionScreen) takeJeiSelection();
-        if (restoreRecipeScript && Minecraft.getInstance().getConnection() != null) {
-            restoreRecipeScript = false;
-            if (RecipeEditorSession.current() != null) loadSessionRecipeScript(navigation -> {});
-        }
-        if (openMachinesOnFirstTick) {
-            openMachinesOnFirstTick = false;
-            openMmcr("");
+        restoreRecipeScript();
+        if (activateMachinesOnFirstTick && currentMmcr() != null) {
+            activateMachinesOnFirstTick = false;
+            mmcr.activate();
         }
         if (firstRecipeScan && Minecraft.getInstance().level != null) startRecipeScan(true);
         if (!firstRecipeScan && dev.recipecanvas.kubejs.WorkbenchReload.current().state().equals("ready")
@@ -1341,19 +1361,15 @@ public final class RecipeEditor extends UIElement {
             boolean recipesDirty = currentProject != null && currentProject.dirty(false);
             boolean machinesDirty = mmcr != null && mmcr.isDirty();
             boolean researchDraft = researchProject != null && researchProject.dirty(false);
-            boolean activeDirty = session.section().equals("研究") ? researchDraft : isRecipeSection() ? recipesDirty : machinesDirty;
-            String drafts = sectionTitle() + (activeDirty ? " · 待保存" : " · 无改动");
-            if (!isRecipeSection() && recipesDirty) drafts += "  |  配方待保存";
-            if (!session.section().equals("研究") && researchDraft) drafts += "  |  研究待保存";
-            if (currentMmcr() == null && machinesDirty) drafts += "  |  机器 待保存";
-            var application = dev.recipecanvas.files.WorkbenchRuntimeStatus.current();
-            String runtimeStatus = application.message();
-            if (application.pending().isEmpty() && saveStatus.equals("已保存 · 待重载"))
-                saveStatus = "";
-            boolean showRuntime = !application.pending().isEmpty() || !runtimeStatus.equals("本次尚未手动应用");
-            fileStatus.setText(Component.literal(drafts
-                    + (saveStatus.isBlank() || showRuntime && saveStatus.startsWith("已保存 ·") ? "" : "  |  " + saveStatus)
-                    + (showRuntime ? "  |  " + runtimeStatus : "")));
+            var drafts = new java.util.ArrayList<String>();
+            if (recipesDirty) drafts.add("配方");
+            if (researchDraft) drafts.add(Component.translatable("recipe_canvas.research.title").getString());
+            if (machinesDirty) drafts.add("机器");
+            String draftStatus = drafts.isEmpty() ? "无未保存的改动" : "待保存 · " + String.join("、", drafts);
+            String runtimeStatus = dev.recipecanvas.files.WorkbenchRuntimeStatus.current().message();
+            fileStatus.setText(Component.literal(draftStatus
+                    + (saveStatus.isBlank() ? "" : "  |  " + saveStatus)
+                    + (runtimeStatus.isBlank() ? "" : "  |  " + runtimeStatus)));
         } catch (Exception error) { fileStatus.setText(Component.literal("草稿尚未通过校验：" + error.getMessage())); }
     }
 
@@ -1366,27 +1382,26 @@ public final class RecipeEditor extends UIElement {
                 && RecipeProjectType.mayWriteScripts();
     }
 
+    private void restoreRecipeScript() {
+        if (!restoreRecipeScript || !isRecipeSection() || Minecraft.getInstance().getConnection() == null) return;
+        restoreRecipeScript = false;
+        if (RecipeEditorSession.current() != null) loadSessionRecipeScript(navigation -> {});
+    }
+
     private void updateFileControls() {
         boolean idle = saveSequence == null && !fileDialogOpen && (mmcr == null || !mmcr.isBusy());
         fileMenuButton.setActive(idle);
-        newFile.setActive(idle);
-        openFile.setActive(idle);
-        fileHistory.setActive(idle && currentProject != null && RecipeProjectType.mayWriteScripts());
         if (isResearchSection()) {
             boolean dirty = researchProject != null && researchProject.dirty(false);
             boolean hasDraft = researchEditor != null && (editingResearch || dirty);
-            var title = Component.literal(hasDraft
-                    ? researchEditor.subject() : Component.translatable("recipe_canvas.research.title").getString());
-            subject.setText(title);
-            subject.style(style -> style.tooltips(title));
             inspectorToggle.setDisplay(!editingResearch && researchTree.hasSelection());
             if (researchTree.inspectorVisible()) inspectorToggle.addClass("selected"); else inspectorToggle.removeClass("selected");
             inspectorToggle.style(style -> style.tooltips(Component.literal(researchTree.inspectorVisible() ? "收起属性" : "展开属性")));
             reviewDraft.setDisplay(hasDraft).setActive(hasDraft);
             revertDraft.setDisplay(hasDraft).setActive(hasDraft && researchProject.canUndoEdit());
             var paths = hasDraft ? sourcePaths(activeSourcePath()) : List.<String>of();
-            fileControls.update(paths, hasDraft ? "未保存的研究草稿" : "",
-                    true, !paths.isEmpty(), RecipeProjectType.mayWriteScripts() && dirty, true);
+            updateSourceTooltip(paths);
+            fileControls.update(!paths.isEmpty(), RecipeProjectType.mayWriteScripts() && dirty, true);
             return;
         }
         var view = currentMmcr();
@@ -1399,17 +1414,20 @@ public final class RecipeEditor extends UIElement {
             if (visible) inspectorToggle.addClass("selected"); else inspectorToggle.removeClass("selected");
             inspectorToggle.style(style -> style.tooltips(Component.literal(visible ? "收起属性" : "展开属性")));
         }
-        var title = entry == null ? Component.literal(view == null ? "配方目录" : view.subject())
-                : entry.getOperation() == RecipeOperation.REMOVE ? Component.literal("移除规则")
-                : dev.recipecanvas.recipe.data.RecipeEditorTypes.displayName(entry.getType()).copy().append("  ·  " + entry.displayId());
-        subject.setText(title);
-        subject.style(style -> style.tooltips(title));
         if (view != null) {
             revertDraft.setDisplay(true).setActive(view.canRevertDraft());
-            fileControls.update(view.sourcePaths(), false, !view.isBusy()); return;
+            updateSourceTooltip(view.sourcePaths());
+            fileControls.update(false, !view.isBusy(), !view.isBusy());
+            return;
         }
         revertDraft.setDisplay(isRecipeSection()).setActive(currentProject != null && currentProject.canUndoEdit());
-        fileControls.update(sourcePaths(activeSourcePath()), true, true);
+        updateSourceTooltip(sourcePaths(activeSourcePath()));
+        fileControls.update(true, true, true);
+    }
+
+    private void updateSourceTooltip(List<String> paths) {
+        var hints = paths.stream().map(Component::literal).toArray(Component[]::new);
+        fileMenuButton.style(style -> style.tooltips(hints));
     }
 
     private java.nio.file.Path activeSourcePath() {
@@ -1463,10 +1481,13 @@ public final class RecipeEditor extends UIElement {
     public static ModularUI createUI() { return createUI(false); }
     public static ModularUI createUI(boolean machines) {
         var connection = Minecraft.getInstance().getConnection();
-        var root = suspended != null && connection == suspendedConnection ? suspended : new RecipeEditor();
+        RecipeEditor root;
+        if (suspended != null && connection == suspendedConnection) {
+            root = suspended;
+            if (machines && RecipeCanvasMod.isMmcrLoaded()) root.prepareMachinePage();
+        } else root = new RecipeEditor(machines);
         suspended = null;
         suspendedConnection = null;
-        if (machines) root.openMachinesOnFirstTick = true;
         return new ModularUI(UI.of(root, available -> available)) {
             @Override public List<net.minecraft.client.renderer.Rect2i> getGuiExtraAreas() {
                 // The root handles keyboard focus across the whole screen. Its work area is the JEI boundary.
@@ -1496,7 +1517,12 @@ public final class RecipeEditor extends UIElement {
                 (net.neoforged.neoforge.client.event.ScreenEvent.Opening event) -> {
                     var target = event.getNewScreen();
                     if (target instanceof com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerScreen screen
-                            && !(screen instanceof WorkbenchScreen) && current(screen) != null) {
+                            && !(screen instanceof WorkbenchScreen)) {
+                        var editor = current(screen);
+                        if (editor == null) return;
+                        var client = Minecraft.getInstance();
+                        client.getWindow().setGuiScale(editor.editorScale(client));
+                        scaledEditorOpen = true;
                         event.setNewScreen(new WorkbenchScreen(screen));
                     }
                 });
@@ -1504,11 +1530,11 @@ public final class RecipeEditor extends UIElement {
                 (net.neoforged.neoforge.client.event.ClientTickEvent.Post event) -> {
                     var client = Minecraft.getInstance();
                     var screen = client.screen;
-                    boolean editorOpen = current(screen) != null;
-                    if (!editorOpen && (!scaledEditorOpen || MaterialPicker.isRecipeScreen(screen))) return;
-                    scaledEditorOpen = editorOpen;
+                    var editor = current(screen);
+                    if (editor == null && (!scaledEditorOpen || MaterialPicker.isRecipeScreen(screen))) return;
+                    scaledEditorOpen = editor != null;
                     var window = client.getWindow();
-                    double scale = editorOpen ? viewportScale(window) : gameScale(client);
+                    double scale = editor == null ? gameScale(client) : editor.editorScale(client);
                     if (window.getGuiScale() == scale) return;
                     window.setGuiScale(scale);
                     if (screen != null) screen.resize(client, window.getGuiScaledWidth(), window.getGuiScaledHeight());
@@ -1524,12 +1550,6 @@ public final class RecipeEditor extends UIElement {
                 });
     }
 
-    private void initMenus() {
-        var files = WorkbenchTheme.button("文件 ▾", () -> {}).setOnClick(event -> openFileMenu(event.currentElement));
-        fileMenuButton = files;
-        menuContainer.addChild(files.setId("workbench_file_menu_button"));
-    }
-
     private boolean canSaveAs() {
         return isRecipeSection() && currentProject != null && !currentProject.isSingleEntry()
                 && saveSequence == null && !fileDialogOpen;
@@ -1541,6 +1561,13 @@ public final class RecipeEditor extends UIElement {
             return;
         }
         var items = TreeBuilder.<FileCommand, Runnable>start(null);
+        items.leaf(new FileCommand("workbench_new_file", Component.translatable("recipe_canvas.files.new").getString()),
+                () -> openWorkbenchProject(new RecipeProject(), null));
+        items.leaf(new FileCommand("workbench_open_file", Component.translatable("recipe_canvas.files.open").getString()),
+                this::openRecipeScript);
+        boolean historyAvailable = currentProject != null && RecipeProjectType.mayWriteScripts();
+        items.leaf(new FileCommand("workbench_history", Component.translatable("recipe_canvas.files.history").getString()),
+                historyAvailable ? this::openCurrentHistory : TreeBuilder.Menu.DISABLED);
         items.leaf(new FileCommand("workbench_refresh", Component.translatable("recipe_canvas.files.reread").getString()),
                 this::refreshCurrentSection);
         if (isRecipeSection()) {
@@ -1553,7 +1580,7 @@ public final class RecipeEditor extends UIElement {
             if (canSaveAs())
                 items.leaf(new FileCommand("workbench_save_as", "另存为"), () -> saveAsProject(null));
         }
-        showCommandMenu(anchor, items, "workbench_file_menu", 0);
+        showCommandMenu(anchor, items, "workbench_file_menu");
     }
 
     public void openCreationMenu(UIElement anchor, Runnable copy, Runnable replace, Runnable remove) {
@@ -1566,7 +1593,7 @@ public final class RecipeEditor extends UIElement {
             items.leaf(new FileCommand("workbench_recipe_copy_jei", "从侧栏复制配方"), copy);
         items.leaf(new FileCommand("workbench_recipe_replace", "替换已有配方"), replace);
         items.leaf(new FileCommand("workbench_recipe_remove", "新建移除规则"), remove);
-        showCommandMenu(anchor, items, "workbench_creation_menu", 80);
+        showCommandMenu(anchor, items, "workbench_creation_menu");
     }
 
     void openRecipeMenu(UIElement anchor, RecipeOperation operation, Runnable duplicate, Runnable delete) {
@@ -1582,12 +1609,22 @@ public final class RecipeEditor extends UIElement {
             case ADD -> "删除配方定义";
         };
         items.leaf(new FileCommand("workbench_recipe_delete", title), delete);
-        showCommandMenu(anchor, items, "workbench_recipe_menu", duplicate == null ? 36 : 60);
+        showCommandMenu(anchor, items, "workbench_recipe_menu");
     }
 
-    private void showCommandMenu(UIElement anchor, TreeBuilder<FileCommand, Runnable> items, String id, int height) {
-        var menu = new Menu<>(items.build(), command -> RecipeEditorUi.label(Component.literal(command.title()))
-                .setId(command.id()).layout(layout -> layout.height(20).minWidth(94).paddingHorizontal(7))) {
+    private void showCommandMenu(UIElement anchor, TreeBuilder<FileCommand, Runnable> items, String id) {
+        var font = Minecraft.getInstance().font;
+        var commands = items.build();
+        int captionWidth = commands.getChildren().stream()
+                .mapToInt(node -> font.width(node.getKey().title()) + 14).max().orElse(94);
+        int rowWidth = Math.max(94, captionWidth);
+        var menu = new Menu<>(commands, command -> {
+            var caption = RecipeEditorUi.label(Component.literal(command.title()));
+            caption.textStyle(style -> style.textWrap(TextWrap.NONE).textAlignVertical(Vertical.CENTER));
+            caption.setId(command.id()).layout(layout -> layout.width(rowWidth).height(20)
+                    .flexShrink(0).paddingHorizontal(7));
+            return caption;
+        }) {
             @Override protected void onBlur(UIEvent event) {
                 if (!anchor.isSelfOrChildHover()) super.onBlur(event);
             }
@@ -1595,8 +1632,11 @@ public final class RecipeEditor extends UIElement {
         menu.setId(id);
         float top = anchor.getPositionY() - getPositionY();
         float below = top + anchor.getSizeHeight() + 1;
+        float height = commands.getChildren().size() * 22f + 4;
+        float right = workArea.getPositionX() - getPositionX() + workArea.getSizeWidth();
+        float left = Math.max(0, Math.min(anchor.getPositionX() - getPositionX(), right - rowWidth - 20));
         menu.layout(layout -> layout.positionType(dev.vfyjxf.taffy.style.TaffyPosition.ABSOLUTE)
-                .left(anchor.getPositionX() - getPositionX())
+                .left(left)
                 .top(below + height > getSizeHeight() ? Math.max(0, top - height) : below));
         boolean selected = anchor.hasClass("selected");
         menu.setOnClose(() -> {
@@ -1669,7 +1709,7 @@ public final class RecipeEditor extends UIElement {
         if (error == null) {
             recipeSources = result.sources();
             recipeCatalog = result.catalog();
-            recipeScanError = result.warning();
+            recipeScanError = null;
         } else {
             recipeScanError = "无法读取配方文件 · " + error.getMessage();
             recipeSources = List.of();
@@ -1687,7 +1727,7 @@ public final class RecipeEditor extends UIElement {
     void requireConversionReady(RecipeProject project, SaveSequence expected) throws java.io.IOException {
         if (project != currentProject || saveSequence != expected) throw new java.io.IOException("当前项目已变化，请重新打开");
         if (mmcr != null && (mmcr.isBusy() || expected == null && mmcr.isDirty()))
-            throw new java.io.IOException("请先完成 机器 操作并处理草稿");
+            throw new java.io.IOException("请先完成机器操作并处理草稿");
     }
 
     private boolean restoresResearch(RecipeProjectType.Recovery recovery) {
@@ -1717,7 +1757,7 @@ public final class RecipeEditor extends UIElement {
             if (researchTree != null) researchTree.refresh();
         }
         if (mmcr != null) mmcr.refreshFromFiles();
-        notifyStatus("文件已恢复，请按状态提示重载或重启", false);
+        clearSaveStatus();
     }
 
     void requireRecipeMoveReady() throws java.io.IOException {
@@ -1751,7 +1791,7 @@ public final class RecipeEditor extends UIElement {
             rememberRecipeScript();
             startRecipeScan(false);
             selectSection("配方");
-            notifySaved(false);
+            clearSaveStatus();
         } catch (Exception failure) { notifyStatus("配方已移动，重新打开失败 · " + failure.getMessage(), true); }
     }
 }

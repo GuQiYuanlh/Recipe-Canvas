@@ -137,7 +137,7 @@ public final class MmcrNetwork {
                      wrapper.add("recipe", json);
                      catalog.getAsJsonObject("recipes").add(id, wrapper);
                   } catch (RuntimeException error) {
-                     catalog.getAsJsonArray("problems").add("无法无损导入运行时 机器配方 " + id + ": " + error.getMessage());
+                     catalog.getAsJsonArray("problems").add("无法无损导入运行时机器配方 " + id + ": " + error.getMessage());
                   }
                }
 

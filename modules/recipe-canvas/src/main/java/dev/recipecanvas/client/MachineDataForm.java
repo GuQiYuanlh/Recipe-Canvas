@@ -1,15 +1,14 @@
 package dev.recipecanvas.client;
 
 import com.google.gson.*;
-import dev.recipecanvas.mmcr.design.MmcrDurabilityInput;
 import com.mojang.serialization.JsonOps;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import dev.recipecanvas.recipe.gui.views.PropertiesView;
-import dev.recipecanvas.files.RecipeComponentJson;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.fluids.FluidStack;
 import java.util.List;
 import java.util.function.Consumer;
 import static dev.recipecanvas.recipe.gui.editor.RecipeEditorUi.*;
@@ -44,7 +43,7 @@ public final class MachineDataForm extends WorkbenchDataForm {
     }
     public static UIElement recipeIOEditor(JsonArray requirements, JsonArray outputs, UIElement parent, UIElement settings,
                                            UIElement inspector, java.util.function.BiConsumer<JsonArray, JsonArray> changed) {
-        var columns = row().layout(layout -> layout.widthPercent(100).gapAll(8).flexWrap(dev.vfyjxf.taffy.style.FlexWrap.WRAP));
+        var columns = row().layout(layout -> layout.widthPercent(100).minWidth(0).gapAll(8));
         var gesture = new WorkbenchSlotGesture<UIElement>();
         UIElement[] selectedRow = {null};
         var feedback = label(Component.empty());
@@ -69,7 +68,7 @@ public final class MachineDataForm extends WorkbenchDataForm {
             back.run();
             columns.clearAllChildren();
             for (boolean output : List.of(false, true)) {
-                var body = column().layout(layout -> layout.width(200).maxWidthPercent(100).flexGrow(1).gapAll(4));
+                var body = column().layout(layout -> layout.width(0).flex(1).minWidth(0).gapAll(4));
                 var add = WorkbenchTheme.icon(WorkbenchTheme.Glyph.ADD,
                     Component.translatable(output ? "recipe_canvas.machine.pool.add_output" : "recipe_canvas.machine.pool.add_input"),
                     () -> addRecipeEntry(requirements, output, parent, publish, rebuild[0]));
@@ -83,10 +82,16 @@ public final class MachineDataForm extends WorkbenchDataForm {
                         if (!nativeOutput && (isCondition(entry) || WorkbenchRecipeIO.output(entry) != output)) continue;
                         JsonElement[] current = {entry};
                         Consumer<JsonElement> update = next -> {
+                            if (columns.getModularUI() == null || !columns.isActiveInHierarchy()) return;
                             array.asList().replaceAll(value -> value == current[0] ? next : value);
                             current[0] = next; publish.run();
                         };
-                        var line = row().layout(layout -> layout.widthPercent(100).height(26).gapAll(3).paddingAll(2));
+                        var line = row().layout(layout -> layout.widthPercent(100).minHeight(26).gapAll(3).paddingAll(2)
+                                .alignItems(dev.vfyjxf.taffy.style.AlignItems.CENTER).flexWrap(dev.vfyjxf.taffy.style.FlexWrap.WRAP));
+                        var material = row().layout(layout -> layout.width(54).minWidth(0).flexGrow(1).gapAll(3)
+                                .alignItems(dev.vfyjxf.taffy.style.AlignItems.CENTER));
+                        var actions = row().layout(layout -> layout.maxWidthPercent(100).gapAll(3)
+                                .alignItems(dev.vfyjxf.taffy.style.AlignItems.CENTER).flexWrap(dev.vfyjxf.taffy.style.FlexWrap.WRAP));
                         line.setId("mmcr_io_" + (output ? "output_" : "input_") + (++number));
                         line.style(style -> style.backgroundTexture(WorkbenchTheme.PANEL));
                         var object = entry.getAsJsonObject();
@@ -125,28 +130,26 @@ public final class MachineDataForm extends WorkbenchDataForm {
                                 inspector.addChild(WorkbenchTheme.button("标签与扩展属性", () -> { if (validInspector.getAsBoolean()) details.run(); }).setId("mmcr_io_details"));
                         };
                         if (editableTag) {
-                            line.addChild(WorkbenchDialogs.entry("#" + tag, "#" + tag, () -> activate.accept(() -> chooseRecipeTag(parent, kind, tag, selected -> {
+                            material.addChild(WorkbenchDialogs.entry("#" + tag, "#" + tag, () -> activate.accept(() -> chooseRecipeTag(parent, kind, tag, selected -> {
                                 var copy = current[0].deepCopy().getAsJsonObject();
                                 if (kind.equals("chemical")) copy.addProperty("id", selected.toString());
                                 else copy.add(kind, WorkbenchRecipeIO.tagInput(kind, selected).get(kind));
                                 WorkbenchRecipeIO.validate(copy, nativeOutput);
                                 update.accept(copy); rebuild[0].run();
                             }))).setId("mmcr_io_tag").layout(layout -> layout.width(0).flex(1).minWidth(0).height(20)));
-                        } else if (WorkbenchRecipeIO.itemKind(kind)) {
+                        } else if (kind.equals("item")) {
                             var item = WorkbenchRecipeIO.editableItem(object, output);
                             if (!item.isEmpty()) {
-                                boolean durability = kind.equals(MmcrDurabilityInput.KIND);
-                                var slot = recipeItemSlot(item, durability, selected -> {
+                                var slot = recipeItemSlot(item, selected -> {
                                     var copy = current[0].deepCopy().getAsJsonObject();
-                                    WorkbenchRecipeIO.replaceItem(copy, selected, output, durability);
+                                    WorkbenchRecipeIO.replaceItem(copy, selected, output);
                                     WorkbenchRecipeIO.validate(copy, nativeOutput);
                                     update.accept(copy); rebuild[0].run();
                                 }, activate);
                                 slot.setId("mmcr_io_item");
                                 slot.layout(layout -> layout.width(20).height(20).minHeight(20).flexShrink(0));
-                                line.addChild(slot);
+                                material.addChild(slot);
                                 title = Component.literal(dev.recipecanvas.recipe.gui.editor.MaterialPicker.itemChoiceName(item));
-                                if (durability) title = Component.translatable("recipe_canvas.machine.pool.durability_input", title);
                             }
                         } else if (resource != null) {
                             String key = WorkbenchRecipeIO.resourceKey(resource);
@@ -160,7 +163,7 @@ public final class MachineDataForm extends WorkbenchDataForm {
                                 }, activate, false);
                                 slot.setId("mmcr_io_fluid");
                                 slot.layout(layout -> layout.width(20).height(20).minHeight(20).flexShrink(0));
-                                line.addChild(slot);
+                                material.addChild(slot);
                                 title = fluid.getHoverName();
                             } else if (kind.equals("chemical") && WorkbenchRecipeIO.available(kind)) {
                                 var chemical = new com.lowdragmc.lowdraglib2.gui.ui.elements.Button().noText()
@@ -173,15 +176,20 @@ public final class MachineDataForm extends WorkbenchDataForm {
                                     })));
                                 chemical.setId("mmcr_io_chemical");
                                 chemical.style(style -> style.tooltips(Component.translatable("recipe_canvas.machine.pool.select_chemical")));
-                                chemical.layout(layout -> layout.width(20).height(20).flexShrink(0)); line.addChild(chemical);
+                                chemical.layout(layout -> layout.width(20).height(20).flexShrink(0)); material.addChild(chemical);
                                 title = dev.recipecanvas.recipe.gui.editor.MaterialPicker.chemicalName(ResourceLocation.parse(id));
                             }
                         }
-                        boolean inlineMaterial = !line.getChildren().isEmpty();
-                        if (inlineMaterial) line.getChildren().getFirst().style(style ->
+                        boolean inlineMaterial = !material.getChildren().isEmpty();
+                        if (inlineMaterial) material.getChildren().getFirst().style(style ->
                             style.tooltips(Component.literal("单击查看属性 · 双击替换")));
-                        if (!editableTag)
-                            line.addChild(label(title).layout(layout -> layout.flex(1).minWidth(0).height(20)));
+                        if (!editableTag) {
+                            var name = label(title);
+                            name.layout(layout -> layout.flex(1).minWidth(0).height(20));
+                            name.textStyle(style -> style.adaptiveWidth(false).textWrap(com.lowdragmc.lowdraglib2.gui.ui.data.TextWrap.HOVER_ROLL));
+                            name.setOverflowVisible(false);
+                            material.addChild(name);
+                        }
                         String quantity = WorkbenchRecipeIO.quantityKey(object);
                         if (quantity != null) {
                             var owner = WorkbenchRecipeIO.quantityOwner(object);
@@ -198,18 +206,18 @@ public final class MachineDataForm extends WorkbenchDataForm {
                                     amountValue -> WorkbenchRecipeIO.validate(withAmount.apply(amountValue), nativeOutput),
                                     amountValue -> update.accept(withAmount.apply(amountValue)));
                             amount.setId("mmcr_io_quantity").layout(layout -> layout.width(40).height(20).flexShrink(0));
-                            amount.style(style -> style.tooltips(Component.translatable(caption(quantity)))); line.addChild(amount);
+                            amount.style(style -> style.tooltips(Component.translatable(caption(quantity)))); actions.addChild(amount);
                         }
-                        if (!inlineMaterial && (!nativeOutput || hasDetails(object, false))) line.addChild(
+                        if (!inlineMaterial && (!nativeOutput || hasDetails(object, false))) actions.addChild(
                             WorkbenchTheme.icon(WorkbenchTheme.Glyph.SETTINGS, Component.translatable("recipe_canvas.machine.action.details"), details).setId("mmcr_io_details"));
-                        line.addChildren(
+                        actions.addChildren(
                             WorkbenchTheme.icon(WorkbenchTheme.Glyph.COPY, Component.translatable("recipe_canvas.machine.action.copy"), () -> {
                                 array.add(current[0].deepCopy()); publish.run(); rebuild[0].run();
                             }).setId("mmcr_io_copy"),
                             WorkbenchTheme.icon(WorkbenchTheme.Glyph.DELETE, Component.translatable("recipe_canvas.machine.action.delete"), () -> {
                                 array.asList().removeIf(value -> value == current[0]); publish.run(); rebuild[0].run();
                             }).setId("mmcr_io_delete"));
-                        body.addChild(line);
+                        body.addChild(line.addChildren(material, actions));
                     }
                 }
                 if (number == 0) body.addChild(label(Component.translatable(output ? "recipe_canvas.machine.pool.empty_outputs" : "recipe_canvas.machine.pool.empty_inputs")));
@@ -280,13 +288,12 @@ public final class MachineDataForm extends WorkbenchDataForm {
         List<cn.howxu.mmcr.api.recipe.requirement.MachineRequirement> templates = List.of(
             cn.howxu.mmcr.api.recipe.requirement.StageRequirement.input(1),
              cn.howxu.mmcr.api.recipe.requirement.LevelRequirement.input(ResourceLocation.parse("mmcr:level"), ResourceLocation.parse("mmcr:level")));
-         var known = new java.util.HashSet<String>();
-         known.add("mmcr:smart_interface"); // Kept in the recipe source for compatibility.
+        var known = new java.util.HashSet<String>();
         for (var template : templates) {
             var encoded = cn.howxu.mmcr.api.recipe.requirement.MachineRequirement.CODEC.encodeStart(ops, template).getOrThrow().getAsJsonObject();
             String type = encoded.get("type").getAsString();
             known.add(type);
-             boolean advanced = type.equals("mmcr:level");
+            boolean advanced = type.equals("mmcr:level");
             if (advancedType == null ? advanced : !advancedType.equals(type)) continue;
             var existing = new java.util.ArrayList<JsonElement>();
             for (var entry : entries) if (entry.isJsonObject() && encoded.get("type").equals(entry.getAsJsonObject().get("type"))) existing.add(entry);
@@ -415,33 +422,12 @@ public final class MachineDataForm extends WorkbenchDataForm {
         WorkbenchDialogs.choose(parent, "mmcr_io_type_picker", title, "recipe_canvas.machine.action.next", "", names, "item", choice -> {
             boolean fromTag = choice.endsWith("_tag");
             String kind = fromTag ? choice.substring(0, choice.length() - 4) : choice;
-            Consumer<JsonObject> append = entry -> {
-                WorkbenchRecipeIO.validate(entry, false);
-                requirements.add(entry); changed.run(); rebuild.run();
-            };
+            Consumer<JsonObject> append = entry -> appendRecipeEntry(requirements, entry, changed, rebuild);
             Consumer<Object> add = selected -> {
                 var entry = templates.get(kind).deepCopy();
-                var level = net.minecraft.client.Minecraft.getInstance().level;
-                if (level == null) return;
-                var ops = net.minecraft.resources.RegistryOps.create(JsonOps.INSTANCE, level.registryAccess());
-                if (selected instanceof ItemStack stack && !stack.isEmpty()) {
-                    if (!output && stack.isDamageableItem()) {
-                        chooseItemPayment(parent, stack, durability -> {
-                            var input = durability
-                                ? RecipeComponentJson.encode(cn.howxu.mmcr.api.recipe.requirement.MachineRequirement.CODEC, ops,
-                                    new MmcrDurabilityInput(WorkbenchRecipeIO.durabilityInput(stack), 1, List.of())).getAsJsonObject()
-                                : WorkbenchRecipeIO.encodeItemInput(ops, stack);
-                            append.accept(input);
-                        });
-                        return;
-                    }
-                    entry = output ? WorkbenchRecipeIO.encodeOutput(ops, new cn.howxu.mmcr.api.recipe.MachineOutput.ItemOutput(stack.copyWithCount(1), 1))
-                        : WorkbenchRecipeIO.encodeItemInput(ops, stack);
-                } else if (selected instanceof net.neoforged.neoforge.fluids.FluidStack stack && !stack.isEmpty()) {
-                    entry = output ? WorkbenchRecipeIO.encodeOutput(ops, new cn.howxu.mmcr.api.recipe.MachineOutput.FluidOutput(stack.copy(), 1))
-                        : cn.howxu.mmcr.api.recipe.requirement.MachineRequirement.CODEC.encodeStart(ops, new cn.howxu.mmcr.api.recipe.requirement.FluidRequirement(cn.howxu.mmcr.api.recipe.modifier.RecipeModifier.IOType.INPUT, net.neoforged.neoforge.fluids.crafting.FluidIngredient.of(stack.getFluid()), stack.getAmount(), net.neoforged.neoforge.fluids.FluidStack.EMPTY)).getOrThrow().getAsJsonObject();
-                } else if (selected instanceof ResourceLocation id) entry.addProperty("id", id.toString());
-                else if ((WorkbenchRecipeIO.itemKind(kind) || List.of("fluid", "chemical").contains(kind))) return;
+                if (selected instanceof ItemStack || selected instanceof FluidStack) entry = recipeMaterial(selected, output);
+                else if (selected instanceof ResourceLocation id) entry.addProperty("id", id.toString());
+                else if (List.of("item", "fluid", "chemical").contains(kind)) return;
                 append.accept(entry);
             };
             if (fromTag) chooseRecipeTag(parent, kind, null, tag -> {
@@ -453,6 +439,32 @@ public final class MachineDataForm extends WorkbenchDataForm {
             else if (kind.equals("chemical")) dev.recipecanvas.recipe.gui.editor.MaterialPicker.showChemicals(parent.getModularUI(), add::accept);
             else add.accept(null);
         });
+    }
+
+    private static void appendRecipeEntry(JsonArray requirements, JsonObject entry, Runnable changed, Runnable rebuild) {
+        if (entry == null) return;
+        WorkbenchRecipeIO.validate(entry, false);
+        requirements.add(entry);
+        changed.run();
+        rebuild.run();
+    }
+
+    private static JsonObject recipeMaterial(Object selected, boolean output) {
+        var level = net.minecraft.client.Minecraft.getInstance().level;
+        if (level == null) return null;
+        var ops = net.minecraft.resources.RegistryOps.create(JsonOps.INSTANCE, level.registryAccess());
+        if (selected instanceof ItemStack stack && !stack.isEmpty()) {
+            return output ? WorkbenchRecipeIO.encodeOutput(ops, new cn.howxu.mmcr.api.recipe.MachineOutput.ItemOutput(stack.copyWithCount(1), 1))
+                    : WorkbenchRecipeIO.encodeItemInput(ops, stack);
+        }
+        if (selected instanceof FluidStack stack && !stack.isEmpty()) {
+            if (output) return WorkbenchRecipeIO.encodeOutput(ops, new cn.howxu.mmcr.api.recipe.MachineOutput.FluidOutput(stack.copy(), 1));
+            var input = new cn.howxu.mmcr.api.recipe.requirement.FluidRequirement(
+                    cn.howxu.mmcr.api.recipe.modifier.RecipeModifier.IOType.INPUT,
+                    net.neoforged.neoforge.fluids.crafting.FluidIngredient.of(stack.getFluid()), stack.getAmount(), FluidStack.EMPTY);
+            return cn.howxu.mmcr.api.recipe.requirement.MachineRequirement.CODEC.encodeStart(ops, input).getOrThrow().getAsJsonObject();
+        }
+        return null;
     }
 
     private static void chooseRecipeTag(UIElement parent, String kind, String current, Consumer<ResourceLocation> accept) {
@@ -484,23 +496,9 @@ public final class MachineDataForm extends WorkbenchDataForm {
             });
         });
     }
-    private static void chooseItemPayment(UIElement parent, ItemStack stack, Consumer<Boolean> accept) {
-        var dialog = WorkbenchDialogs.form(Component.translatable("recipe_canvas.machine.pool.item_payment").getString());
-        dialog.setId("mmcr_item_payment");
-        dialog.addContent(label(stack.getHoverName()));
-        dialog.addButton(WorkbenchTheme.button(Component.translatable("recipe_canvas.machine.action.cancel"), dialog::close));
-        dialog.addButton(WorkbenchTheme.button(Component.translatable("recipe_canvas.machine.pool.pay_durability"), () -> {
-            dialog.close(); accept.accept(true);
-        }).setId("mmcr_pay_durability"));
-        dialog.addButton(WorkbenchTheme.button(Component.translatable("recipe_canvas.machine.pool.pay_item"), () -> {
-            dialog.close(); accept.accept(false);
-        }).addClass("primary").setId("mmcr_pay_item"));
-        dialog.show(parent.getModularUI());
-    }
-
-    private static UIElement recipeItemSlot(ItemStack item, boolean durability, Consumer<ItemStack> set, Consumer<Runnable> activate) {
+    private static UIElement recipeItemSlot(ItemStack item, Consumer<ItemStack> set, Consumer<Runnable> activate) {
         return PropertiesView.createItemStackConfigurator("recipe_canvas.machine.field.select_item", () -> item,
-                stack -> !durability || stack.isDamageableItem(), stack -> {
+                stack -> !stack.isEmpty(), stack -> {
                     if (!stack.isEmpty()) set.accept(stack);
                 }, activate, false);
     }

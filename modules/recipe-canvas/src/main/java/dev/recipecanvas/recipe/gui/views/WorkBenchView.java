@@ -9,6 +9,7 @@ import dev.recipecanvas.recipe.data.RecipeEntry;
 import dev.recipecanvas.recipe.data.RecipeOperation;
 import dev.recipecanvas.recipe.gui.canvas.MissingRecipeCanvas;
 import dev.recipecanvas.recipe.gui.canvas.RecipeCanvas;
+import dev.recipecanvas.recipe.gui.editor.RecipeEditor;
 import dev.recipecanvas.recipe.gui.editor.RecipeEditorUi;
 import dev.vfyjxf.taffy.style.AlignContent;
 import lombok.Getter;
@@ -16,8 +17,8 @@ import net.minecraft.network.chat.Component;
 
 public class WorkBenchView extends View {
     private final NavigationView navigationView;
-    private UIElement canvasStack;
-    private RecipeCanvasViewport canvasViewport;
+    private final UIElement canvasStack;
+    private final RecipeCanvasViewport canvasViewport;
     private final PropertiesView overview;
     private boolean compact;
     private boolean inspectorHidden;
@@ -78,11 +79,11 @@ public class WorkBenchView extends View {
             else layout.width(228);
         });
         canvasViewport.setDisplay(!compact || !visible);
-        canvasViewport.requestReflow();
+        canvasViewport.resetScroll();
     }
 
-    @Override public void screenTick() {
-        super.screenTick();
+    @Override protected void onLayoutChanged() {
+        super.onLayoutChanged();
         if (getSizeWidth() <= 0 || compact == (getSizeWidth() < 536)) return;
         compact = !compact;
         drawerOpen = false;
@@ -92,16 +93,17 @@ public class WorkBenchView extends View {
     private void loadCanvas() {
         if (canvas == null || canvas.getEntry() != getSelectedEntry()) drawerOpen = false;
         arrangeInspector();
-        canvasViewport.requestReflow();
-        var previous = canvas;
-        canvasStack.clearAllChildren();
-        canvas = null;
         var entry = getSelectedEntry();
+        var previous = canvas;
+        var next = entry == null || entry.getOperation() == RecipeOperation.REMOVE ? null
+                : createCanvas(navigationView, entry, previous != null && previous.getEntry() == entry ? previous : null);
+        canvasStack.clearAllChildren();
+        canvas = next;
         if (entry == null) {
             canvasStack.layout(layout -> layout.justifyContent(AlignContent.CENTER));
             canvasStack.addChild(RecipeEditorUi.label(Component.literal("从左侧选择配方，或新建配方"))
                     .layout(layout -> layout.alignSelf(dev.vfyjxf.taffy.style.AlignItems.CENTER)));
-            overview.refresh();
+            refreshOverview();
             return;
         }
         if (entry.getOperation() == RecipeOperation.REMOVE) {
@@ -116,15 +118,20 @@ public class WorkBenchView extends View {
                     targetRow.addChild(target),
                     dev.recipecanvas.client.WorkbenchTheme.button("修改删除条件", () -> navigationView.editRemoval(entry))
                             .setId("workbench_recipe_edit_removal"));
-            overview.refresh();
+            refreshOverview();
             return;
         }
-        canvas = createCanvas(navigationView, entry, previous != null && previous.getEntry() == entry ? previous : null);
         canvasStack.layout(layout -> layout.justifyContent(
                 canvas.alignToTop()
                         ? AlignContent.FLEX_START : AlignContent.CENTER).gapAll(0));
         canvasStack.addChild(canvas);
+        refreshOverview();
+    }
+
+    private void refreshOverview() {
         overview.refresh();
+        if (getModularUI() != null && getModularUI().ui.rootElement instanceof RecipeEditor editor)
+            editor.applyWorkbenchTheme(this);
     }
 
     void editSlot(dev.recipecanvas.recipe.gui.editor.SlotSelection selection) {

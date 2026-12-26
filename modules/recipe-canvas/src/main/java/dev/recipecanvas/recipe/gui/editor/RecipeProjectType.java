@@ -230,7 +230,8 @@ public class RecipeProjectType extends ProjectType {
                     && !(path.startsWith("kubejs/startup_scripts") && name.endsWith(".js"))
                     && !name.equals(dev.recipecanvas.mmcr.design.MmcrRecipeInformation.PATH)
                     && !(path.startsWith("kubejs/assets") && name.endsWith(".json"))
-                    && !name.equals("workbench/mmcr-pools.json")) throw new IOException("无法在当前工作台恢复：" + name);
+                    && !name.equals(dev.recipecanvas.mmcr.design.MmcrSourceFiles.POOL_METADATA))
+                throw new IOException("无法在当前工作台恢复：" + name);
         }
         return new Recovery(context, plan);
     }

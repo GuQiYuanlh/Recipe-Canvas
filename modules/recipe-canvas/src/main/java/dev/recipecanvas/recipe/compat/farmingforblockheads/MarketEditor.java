@@ -20,11 +20,11 @@ import dev.recipecanvas.recipe.runtime.importer.RecipeImportException;
 import dev.recipecanvas.recipe.runtime.importer.RecipeImportHandler;
 import dev.recipecanvas.recipe.runtime.importer.RecipeImportResult;
 import dev.recipecanvas.recipe.runtime.importer.RecipeImporter;
+import net.blay09.mods.farmingforblockheads.api.FarmingForBlockheadsAPI;
 import net.blay09.mods.farmingforblockheads.api.Payment;
 import net.blay09.mods.farmingforblockheads.recipe.MarketRecipe;
 import net.blay09.mods.farmingforblockheads.registry.MarketCategoryRegistry;
 import net.blay09.mods.farmingforblockheads.registry.MarketPresetRegistry;
-import net.blay09.mods.farmingforblockheads.registry.PaymentImpl;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -32,6 +32,7 @@ import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 
@@ -51,7 +52,7 @@ public final class MarketEditor implements RecipeAdapter, RecipeImportHandler {
     }
 
     @Override public boolean canImport(RecipeHolder<?> holder) {
-        return holder != null && holder.value() instanceof MarketRecipe
+        return holder != null && holder.value().getType() == FarmingForBlockheadsAPI.getMarketRecipeType()
                 && TYPE.equals(BuiltInRegistries.RECIPE_SERIALIZER.getKey(holder.value().getSerializer()));
     }
 
@@ -69,8 +70,15 @@ public final class MarketEditor implements RecipeAdapter, RecipeImportHandler {
             document(Recipe.CODEC.encodeStart(ops(), recipe).getOrThrow().getAsJsonObject());
         }
 
-        private Optional<Payment> payment() {
-            return document().has("payment") ? Optional.of(PaymentImpl.CODEC.parse(ops(), document().get("payment")).getOrThrow()) : Optional.empty();
+        private boolean usesPresetPrice() {
+            return !document().has("payment");
+        }
+
+        private void setPrice(RecipeIngredient price) {
+            var payment = usesPresetPrice() ? new JsonObject() : document().getAsJsonObject("payment").deepCopy();
+            payment.add("ingredient", Ingredient.CODEC_NONEMPTY.encodeStart(ops(), price.compile()).getOrThrow());
+            payment.addProperty("count", price.getCount());
+            document().add("payment", payment);
         }
 
         private Optional<ItemStack> icon() {
@@ -115,8 +123,7 @@ public final class MarketEditor implements RecipeAdapter, RecipeImportHandler {
             if (json.has("payment")) {
                 var payment = getVisualIngredient(0);
                 if (payment.isEmpty()) throw new IllegalArgumentException("请选择付款材料");
-                var tooltip = getData().payment().flatMap(Payment::tooltip);
-                json.add("payment", PaymentImpl.CODEC.encodeStart(ops(), new PaymentImpl(payment.compile(), payment.getCount(), tooltip)).getOrThrow());
+                getData().setPrice(payment);
             }
         }
 
@@ -130,7 +137,7 @@ public final class MarketEditor implements RecipeAdapter, RecipeImportHandler {
         @Override public boolean ingredientHasCount(int index) { return true; }
 
         @Override public void buildIngredientProperties(UIElement content) {
-            if (getData().payment().isPresent()) { super.buildIngredientProperties(content); return; }
+            if (!getData().usesPresetPrice()) { super.buildIngredientProperties(content); return; }
             content.addChild(switchField("使用商品预设的价格", true, usePreset -> { if (!usePreset) overridePayment(); }));
         }
 
@@ -146,14 +153,14 @@ public final class MarketEditor implements RecipeAdapter, RecipeImportHandler {
             if (!categoryIds.contains(market.getCategory())) categoryIds.add(market.getCategory());
             var presets = new ArrayList<>(MarketPresetRegistry.INSTANCE.getEntries().stream().map(java.util.Map.Entry::getKey).sorted().toList());
             if (!presets.contains(market.getPreset())) presets.add(market.getPreset());
-            content.addChildren(selector("市场分类", categoryIds, market.getCategory(), key -> categories.get(key).map(category -> category.tooltip())
+            content.addChildren(selector("市场分类", categoryIds, market.getCategory(), key -> FarmingForBlockheadsAPI.getMarketCategory(key).map(category -> category.tooltip())
                             .orElseGet(() -> Component.literal(key.toString())), key -> json.addProperty("category", key.toString())),
                     selector("商品预设", presets, market.getPreset(), key -> Component.literal(key.toString()), key -> {
                         json.addProperty("preset", key.toString());
-                        if (getData().payment().isEmpty()) loadPayment(((MarketRecipe) getData().compile(TYPE)).getPaymentOrDefault());
+                        if (getData().usesPresetPrice()) loadPayment(((MarketRecipe) getData().compile(TYPE)).getPaymentOrDefault());
                     }),
                     intField("排序位置", market.getSortIndex(), Integer.MIN_VALUE, Integer.MAX_VALUE, value -> json.addProperty("sortIndex", value)),
-                    switchField("使用商品预设的价格", getData().payment().isEmpty(), usePreset -> {
+                    switchField("使用商品预设的价格", getData().usesPresetPrice(), usePreset -> {
                         if (!usePreset) overridePayment();
                         else {
                             json.remove("payment");
@@ -166,9 +173,8 @@ public final class MarketEditor implements RecipeAdapter, RecipeImportHandler {
         private void overridePayment() {
             var selected = getVisualIngredient(0);
             if (selected.isEmpty()) selected = RecipeIngredient.item(Items.EMERALD);
-            var payment = new PaymentImpl(selected.compile(), selected.getCount(), Optional.empty());
-            getData().document().add("payment", PaymentImpl.CODEC.encodeStart(ops(), payment).getOrThrow());
-            loadPayment(payment);
+            getData().setPrice(selected);
+            loadPayment(((MarketRecipe) getData().compile(TYPE)).getPaymentOrDefault());
             reloadProperties();
         }
     }

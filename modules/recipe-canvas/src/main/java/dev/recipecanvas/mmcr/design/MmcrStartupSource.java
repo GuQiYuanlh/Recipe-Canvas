@@ -516,7 +516,7 @@ public final class MmcrStartupSource {
          return "identity";
       } else if (!Set.of("controllerSpec", "allowVerticalFacing", "requireVerticalFacing", "fullyRotationallySymmetric").contains(method)
          && !method.startsWith("controller")) {
-         if (Set.of("appearance", "machineBasicBlock", "formedPortBaseTexture").contains(method)) {
+         if (Set.of("machineBasicBlock", "formedPortBaseTexture").contains(method)) {
             return "appearance";
          } else if (method.equals("runningSound") || method.equals("finishSound")) {
             return "sounds";
@@ -854,20 +854,20 @@ public final class MmcrStartupSource {
          if (row.has("index")) {
             String name = row.get("name").getAsString();
             var previous = parameters.stream().filter(parameter -> row.get("name").equals(parameter.data().get("name"))).findFirst()
-               .orElseThrow(() -> invalid("智能参数来源已变化"));
+               .orElseThrow(() -> invalid("智能接口来源已变化"));
             if (!matched.add(name) || previous.data().has("readOnly"))
-               throw invalid("该智能参数由来源脚本维护");
+               throw invalid("该智能接口由来源脚本维护");
             for (var call : previous.calls()) {
                var property = (PropertyGet) call.node().getTarget();
                var receiver = property.getTarget();
                int start = receiver.getAbsolutePosition() + receiver.getLength();
                int end = call.node().getAbsolutePosition() + call.node().getLength();
                String prefix = source.substring(start, property.getProperty().getAbsolutePosition());
-               if (!prefix.matches("\\s*\\.\\s*")) throw invalid("智能参数含有需要保留的来源注释");
+               if (!prefix.matches("\\s*\\.\\s*")) throw invalid("智能接口含有需要保留的来源注释");
                edits.add(new Edit(start, end, ""));
             }
          } else if (remove || dynamicName || !names.add(row.get("name").getAsString())) {
-            throw invalid("智能参数名称重复或由来源脚本决定");
+            throw invalid("智能接口名称重复或由来源脚本决定");
          }
          if (!remove) added.append(smartDeclaration(row, indent));
       }
@@ -1005,7 +1005,6 @@ public final class MmcrStartupSource {
          "module",
          "localizedName",
          "displayNameKey",
-         "appearance",
          "machineBasicBlock",
          "controllerBaseTexture",
          "controllerIdleOverlayTexture",
@@ -1042,7 +1041,7 @@ public final class MmcrStartupSource {
       return switch (method) {
          case "preServerTick", "postServerTick", "tickBehavior", "recipeBehavior" -> "c";
          case "controllerSpec" -> "x";
-         case "localizedName", "displayNameKey", "role", "allowModifier", "runningSound", "finishSound", "controllerBaseTexture", "formedPortBaseTexture", "controllerIdleOverlayTexture", "controllerActiveOverlayTexture", "appearance", "machineBasicBlock" -> "s";
+         case "localizedName", "displayNameKey", "role", "allowModifier", "runningSound", "finishSound", "controllerBaseTexture", "formedPortBaseTexture", "controllerIdleOverlayTexture", "controllerActiveOverlayTexture", "machineBasicBlock" -> "s";
          case "allowModifiers" -> {
             if (adding) throw invalid("请用 allowModifier(ID) 配置修饰符");
             yield args.isEmpty() ? "" : "b";
@@ -1307,7 +1306,7 @@ public final class MmcrStartupSource {
             yield head + ").type(" + quote(type) + ").priority(" + priority + ").state(" + quote(state) + ")"
                + (modifier.isBlank() ? "" : ".modifier(" + expression(modifier) + "\n)") + ".register()";
          }
-         default -> throw invalid("不支持的 机器 注册项：" + method);
+         default -> throw invalid("不支持的机器注册项：" + method);
       };
    }
 
@@ -1316,7 +1315,7 @@ public final class MmcrStartupSource {
    }
 
    private static String expression(String value) {
-      if (!MmcrScriptSyntax.argument(value, false)) throw invalid("需要一个有效的 机器 表达式");
+      if (!MmcrScriptSyntax.argument(value, false)) throw invalid("需要一个有效的机器表达式");
       return value;
    }
 

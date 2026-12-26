@@ -12,11 +12,12 @@ import java.util.*;
 
 @Getter @Setter @Accessors(chain=true)
 public class ShapelessCraftingRecipeData implements RecipeBody {
-    @Persisted private String group="";
-    @Persisted private CraftingBookCategory category=CraftingBookCategory.MISC;
-    @Persisted private Boolean showNotification=true;
-    @Persisted private List<RecipeIngredient> ingredients=new ArrayList<>(List.of(RecipeIngredient.item(Items.BONE)));
-    @Persisted private ItemStack result=new ItemStack(Items.BONE_MEAL,3);
+    @Persisted private List<RecipeIngredient> ingredients = new ArrayList<>(List.of(RecipeIngredient.item(Items.BONE)));
+    @Persisted private ItemStack result = new ItemStack(Items.BONE_MEAL, 3);
+    @Persisted private String group = "";
+    @Persisted private CraftingBookCategory category = CraftingBookCategory.MISC;
+    @Persisted private Boolean showNotification = true;
+
     public void describe(ResourceLocation type,ResourceLocation id,RecipeModel.Builder fields) {
         fields.item("ingredients",RecipeModel.Role.INPUT,RecipeModel.Slots.COMPACT).result();
     }

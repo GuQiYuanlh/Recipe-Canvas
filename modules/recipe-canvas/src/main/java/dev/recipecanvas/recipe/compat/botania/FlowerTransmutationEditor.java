@@ -34,7 +34,6 @@ import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.Property;
 import velrondevs.botania.api.recipe.StateIngredient;
 import velrondevs.botania.common.crafting.BlockStateIngredient;
 import velrondevs.botania.common.crafting.BlockStateStateIngredient;
@@ -301,11 +300,7 @@ public final class FlowerTransmutationEditor implements RecipeAdapter, RecipeImp
 
     private static void buildState(UIElement content, BlockState state, boolean withProperties, Consumer<BlockState> update) {
         content.addChild(PropertiesView.createBlockConfigurator("方块", state::getBlock, block -> update.accept(block.defaultBlockState())));
-        if (withProperties) for (var property : state.getProperties()) addProperty(content, state, property, update);
+        if (withProperties) RecipeCanvas.blockStateFields(content, state, update);
     }
 
-    private static <T extends Comparable<T>> void addProperty(UIElement content, BlockState state, Property<T> property, Consumer<BlockState> update) {
-        content.addChild(RecipeCanvas.selector(property.getName(), List.copyOf(property.getPossibleValues()), state.getValue(property),
-                value -> Component.literal(property.getName(value)), value -> update.accept(state.setValue(property, value))));
-    }
 }

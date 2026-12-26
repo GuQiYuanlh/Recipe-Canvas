@@ -121,7 +121,6 @@ public final class RftoolsRecipeEditor implements RecipeAdapter, RecipeImportHan
                             index -> Component.literal("格 " + (index + 1)), index -> data.slot = index));
         }
 
-        @Override public void buildRemainderProperties(UIElement content) {}
     }
 
     public static final class SpawnData extends NativeRecipeData {

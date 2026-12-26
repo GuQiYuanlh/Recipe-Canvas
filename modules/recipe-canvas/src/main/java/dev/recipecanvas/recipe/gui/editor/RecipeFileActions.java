@@ -40,8 +40,8 @@ record RecipeFileActions(RecipeEditor editor, RecipeProject project) {
                     "确认转换并保存", () -> {
                         try {
                             editor.requireConversionReady(project, sequence);
-                            if (RecipeProjectType.confirmCustom(project, conversion) == RecipeProjectType.SaveResult.COMMITTED)
-                                editor.notifySaved(false);
+                            RecipeProjectType.confirmCustom(project, conversion);
+                            editor.clearSaveStatus();
                             if (onFinish != null) onFinish.run();
                         } catch (Exception failure) { conversionError(failure); }
                     });

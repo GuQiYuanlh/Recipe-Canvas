@@ -12,6 +12,7 @@ requiredMods=["mmcr"]
 modId="recipe_canvas"
 version="${file.jarVersion}"
 displayName="Recipe Canvas"
+displayURL="https://github.com/GuQiYuanlh/Recipe-Canvas"
 description="在画布上编辑配方、机器结构与研究流程，预览变更并管理本地数据。"
 [[dependencies.recipe_canvas]]
 modId="molecularmanipulator"

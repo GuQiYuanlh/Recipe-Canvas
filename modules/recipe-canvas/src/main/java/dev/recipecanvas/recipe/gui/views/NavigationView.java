@@ -36,10 +36,6 @@ import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.util.*;
 
 public class NavigationView extends View {
@@ -50,7 +46,7 @@ public class NavigationView extends View {
     @Getter @Nullable
     private RecipeEntry selectedEntry;
     @Getter
-    private ResourceLocation selectedCategoryId = RecipeEditorTypes.CRAFTING_TABLE;
+    private ResourceLocation selectedCategoryId;
     @Getter
     private SlotSelection slotSelection = SlotSelection.RECIPE;
     private SlotSelection recipeSelection = SlotSelection.RECIPE;
@@ -75,6 +71,7 @@ public class NavigationView extends View {
     private NavigationView(RecipeProject draft, boolean directory) {
         super("recipe_canvas.navigation",Icons.FILE);
         project=draft;
+        selectedCategoryId = RecipeEditorTypes.CRAFTING_TABLE;
         if(directory) addChild(createRoot());
     }
     public void addListener(String event,Runnable fn) { handlers.put(event,fn); }
@@ -152,14 +149,16 @@ public class NavigationView extends View {
 
     @Override public void screenTick() {
         super.screenTick();
-        if (readingFiles && !Float.isNaN(pendingDirectoryScroll) && directoryScroller.getSizeHeight() > 0) {
-            directoryScroller.verticalScroller.setValue(pendingDirectoryScroll);
-            pendingDirectoryScroll = Float.NaN;
-        }
-        if (!readingFiles && !Float.isNaN(pendingEntryScroll) && entryScroller.getSizeHeight() > 0) {
-            entryScroller.verticalScroller.setValue(pendingEntryScroll);
-            pendingEntryScroll = Float.NaN;
-        }
+        if (entryScroller != null) restoreScrollAfterLayout();
+    }
+
+    private void restoreScrollAfterLayout() {
+        var scroller = readingFiles ? directoryScroller : entryScroller;
+        float pending = readingFiles ? pendingDirectoryScroll : pendingEntryScroll;
+        if (Float.isNaN(pending) || scroller.viewPort.getSizeHeight() <= 0) return;
+        scroller.verticalScroller.setValue(pending);
+        if (readingFiles) pendingDirectoryScroll = Float.NaN;
+        else pendingEntryScroll = Float.NaN;
     }
 
     Component entryName(RecipeEntry entry) {
@@ -203,6 +202,12 @@ public class NavigationView extends View {
         entryScroller.setId("workbench_recipe_entries_scroll");
         directoryScroller = dev.recipecanvas.client.WorkbenchWorkspace.list(sourceDirectory);
         directoryScroller.setId("workbench_recipe_directory_scroll");
+        entryScroller.viewContainer.addEventListener(UIEvents.LAYOUT_CHANGED, event -> {
+            if (!readingFiles) restoreScrollAfterLayout();
+        });
+        directoryScroller.viewContainer.addEventListener(UIEvents.LAYOUT_CHANGED, event -> {
+            if (readingFiles) restoreScrollAfterLayout();
+        });
         recipesPane = RecipeEditorUi.column().layout(layout -> layout.flex(1).minHeight(0).gapAll(4))
                 .addChildren(entryHeader, entryScroller);
         filesPane = RecipeEditorUi.column().layout(layout -> layout.flex(1).minHeight(0).gapAll(4))
@@ -524,7 +529,6 @@ public class NavigationView extends View {
         fire(LOAD_CANVAS);
         if (isSingleEntry() || row!=null && !displayedEntries.contains(row)) refresh();
         else { updateEntrySelection(before); updateEntrySelection(row); }
-        refreshPropertiesView();
     }
     public RecipeEditorType getSelectedRecipeType() {
         return selectedEntry==null?null:RecipeEditorTypes.get(selectedEntry.getType()).orElse(null);
@@ -574,11 +578,6 @@ public class NavigationView extends View {
         var canvas = project.getWorkbenchView().getCanvas();
         RecipeBody converted = null;
         if (source instanceof ShapedCraftingRecipeData shaped && type.id().equals(RecipeEditorTypes.CRAFTING_SHAPELESS)) {
-            if (shaped.getRemainders() != null && shaped.getRemainders().stream().anyMatch(rule -> !rule.isDefault())) {
-                project.getEditor().notifyStatus("无序合成无法保留逐格返还规则，请先处理返还设置", true);
-                selectRecipe();
-                return;
-            }
             var ingredients = new ArrayList<RecipeIngredient>();
             for (int slot = 0; slot < 9; slot++) {
                 var ingredient = canvas.getVisualIngredient(slot);
@@ -644,12 +643,7 @@ public class NavigationView extends View {
         }
         var imported = RecipeImporter.importHolder(holder, Minecraft.getInstance().level.registryAccess());
         if (!imported.successful() || imported.entry() == null) {
-            try {
-                recordUnsupportedImport(holder.id().toString(), RecipeImporter.recipeTypeName(holder));
-                Dialog.showNotification("该配方暂不支持导入：" + imported.message().getString(), 5).show(getModularUI());
-            } catch (java.io.IOException error) {
-                Dialog.showNotification("配方不受支持；兼容备忘写入失败：" + error.getMessage(), 5).show(getModularUI());
-            }
+            Dialog.showNotification("该配方暂不支持导入：" + imported.message().getString(), 5).show(getModularUI());
             return;
         }
         var existing = getRecipeFile().getEntries().stream()
@@ -721,15 +715,6 @@ public class NavigationView extends View {
         entries.add(index, entry);
         selectEntry(entry);
     }
-
-    public static void recordUnsupportedImport(String id, String type) throws java.io.IOException {
-        Path todo = Minecraft.getInstance().gameDirectory.toPath().resolve("config/recipe_canvas/recipe-import-compatibility-todo.txt");
-        Files.createDirectories(todo.getParent());
-        String entry = id + " | " + type + System.lineSeparator();
-        String current = Files.exists(todo) ? Files.readString(todo, StandardCharsets.UTF_8) : "";
-        if (!current.contains(entry)) Files.writeString(todo, entry, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
-    }
-
 
     private void refresh() {
         refreshWorkstationSearch();

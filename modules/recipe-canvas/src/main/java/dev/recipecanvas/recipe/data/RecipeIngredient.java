@@ -18,7 +18,6 @@ public final class RecipeIngredient implements IPersistedSerializable {
     private ItemStack selected=ItemStack.EMPTY;
     private Ingredient condition;
     private int units=1;
-    private String ability="";
 
     public static RecipeIngredient empty() { return new RecipeIngredient(); }
     public static RecipeIngredient of() { return empty(); }
@@ -32,9 +31,6 @@ public final class RecipeIngredient implements IPersistedSerializable {
             slot.condition=value; slot.kind=IngredientValueKind.PREDICATE;
         }
         return slot;
-    }
-    public static RecipeIngredient itemAbility(String name) {
-        var slot=empty(); slot.kind=IngredientValueKind.ITEM_ABILITY; slot.ability=name; return slot;
     }
     public RecipeIngredient setItem(ItemStack stack) {
         kind=IngredientValueKind.ITEM; condition=null; selected=stack.copyWithCount(1);
@@ -51,7 +47,6 @@ public final class RecipeIngredient implements IPersistedSerializable {
     public int getCount() { return units; }
     public ResourceLocation getTag() { return key; }
     public IngredientValueKind getKind() { return kind; }
-    public String getItemAbility() { return ability; }
     public ItemStack getItem() { return selected; }
     public Ingredient getNativePredicate() { return condition; }
     public DataComponentIngredient getComponentPredicate() {
@@ -63,14 +58,12 @@ public final class RecipeIngredient implements IPersistedSerializable {
         return switch (kind) {
             case TAG -> Ingredient.of(TagKey.create(Registries.ITEM,key));
             case ITEM -> ItemComponentMatch.fromStack(selected).ingredient();
-            case ITEM_ABILITY -> new dev.recipecanvas.recipe.runtime.ToolCondition(ability).toVanilla();
             case PREDICATE -> Ingredient.EMPTY;
         };
     }
     public boolean isEmpty() {
         return switch(kind) {
             case ITEM -> selected.isEmpty();
-            case ITEM_ABILITY -> ability.isBlank();
             case TAG -> key==null;
             case PREDICATE -> condition==null || condition.isEmpty();
         };
@@ -88,7 +81,7 @@ public final class RecipeIngredient implements IPersistedSerializable {
     public RecipeIngredient copy() {
         var result=empty();
         result.kind=kind; result.selected=selected.copy(); result.key=key;
-        result.ability=ability; result.condition=condition; result.units=units;
+        result.condition=condition; result.units=units;
         return result;
     }
     @Override public CompoundTag serializeNBT(HolderLookup.Provider lookup) {
@@ -98,7 +91,6 @@ public final class RecipeIngredient implements IPersistedSerializable {
         if (!isEmpty()) switch(kind) {
             case ITEM -> nbt.put("stack",selected.save(lookup));
             case TAG -> nbt.putString("tag",key.toString());
-            case ITEM_ABILITY -> nbt.putString("ability",ability);
             case PREDICATE -> nbt.put("condition",Ingredient.CODEC_NONEMPTY.encodeStart(lookup.createSerializationContext(NbtOps.INSTANCE),condition).getOrThrow());
         }
         return nbt;
@@ -107,7 +99,6 @@ public final class RecipeIngredient implements IPersistedSerializable {
         setCount(nbt.getInt("quantity"));
         kind=IngredientValueKind.valueOf(nbt.getString("form"));
         key=nbt.contains("tag") ? ResourceLocation.parse(nbt.getString("tag")) : null;
-        ability=nbt.getString("ability");
         condition=nbt.contains("condition") ? Ingredient.CODEC_NONEMPTY.parse(lookup.createSerializationContext(NbtOps.INSTANCE),nbt.get("condition")).getOrThrow() : null;
         selected=ItemStack.parseOptional(lookup,nbt.getCompound("stack"));
     }
