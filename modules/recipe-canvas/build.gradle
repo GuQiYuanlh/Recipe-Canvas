@@ -1,0 +1,68 @@
+plugins {
+    id "java"
+    id "net.neoforged.moddev"
+}
+
+version = "0.6.0"
+base.archivesName = "recipe-canvas"
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+apply from: rootProject.file("gradle/workbench-dependencies.gradle")
+
+
+dependencies {
+    compileOnly files(workbenchDependencies("workbench"))
+    compileOnly "dev.vfyjxf:taffy:1.1.5"
+    compileOnly "org.appliedenergistics.yoga:yoga:1.0.0"
+    compileOnly "org.projectlombok:lombok:1.18.36"
+    annotationProcessor "org.projectlombok:lombok:1.18.36"
+    // Ender IO ships its public core API as a nested JAR, invisible to javac's outer-JAR classpath.
+    compileOnly files(layout.buildDirectory.dir("enderio-compile")) { builtBy "extractEnderIoCompileApi" }
+    compileOnly files(layout.buildDirectory.dir("advanced-ae-compile")) { builtBy "extractAdvancedAeCompileApi" }
+    compileOnly files(layout.buildDirectory.dir("storage-lib-compile")) { builtBy "extractStorageLibCompileApi" }
+}
+
+tasks.register("extractEnderIoCompileApi", Sync) {
+    def candidates = workbenchDependencies("workbench", "enderio-8")
+    inputs.files(candidates)
+    from({
+        def jars = candidates.get()
+        if (jars.size() != 1) throw new GradleException("Expected exactly one Ender IO 8.x JAR, found ${jars.size()}")
+        zipTree(zipTree(jars.first()).matching { include "META-INF/jarjar/com.enderio.endercore-*.jar" }.singleFile)
+    })
+    into layout.buildDirectory.dir("enderio-compile")
+    include "**/*.class"
+}
+
+tasks.register("extractAdvancedAeCompileApi", Sync) {
+    def candidates = workbenchDependencies("workbench", "AdvancedAE-")
+    inputs.files(candidates)
+    from({
+        def jars = candidates.get()
+        if (jars.size() != 1) throw new GradleException("Expected exactly one AdvancedAE JAR, found ${jars.size()}")
+        zipTree(zipTree(jars.first()).matching { include "META-INF/jarjar/ae2addonlib-*.jar" }.singleFile)
+    })
+    into layout.buildDirectory.dir("advanced-ae-compile")
+    include "**/*.class"
+}
+
+tasks.register("extractStorageLibCompileApi", Sync) {
+    def candidates = workbenchDependencies("workbench", "common-storage-lib-neoforge-")
+    inputs.files(candidates)
+    from({
+        candidates.get().collectMany { jar ->
+            zipTree(jar).matching { include "**/common-storage-lib-resources-*.jar" }.files.collect { zipTree(it) }
+        }
+    })
+    into layout.buildDirectory.dir("storage-lib-compile")
+    include "**/*.class"
+}
+
+tasks.withType(JavaCompile).configureEach { options.encoding = "UTF-8" }
+
+neoForge {
+    version = "21.1.251"
+    mods {
+        recipe_canvas { sourceSet sourceSets.main }
+    }
+}

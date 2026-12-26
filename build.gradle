@@ -1,0 +1,43 @@
+plugins {
+    id "base"
+    id "net.neoforged.moddev" version "2.0.148" apply false
+}
+
+project(":recipe-canvas") {
+    group = "dev.recipecanvas"
+    plugins.withId("java") {
+        tasks.withType(AbstractArchiveTask).configureEach {
+            preserveFileTimestamps = false
+            reproducibleFileOrder = true
+            includeEmptyDirs = false
+        }
+        tasks.named("jar") {
+            manifest.attributes("Implementation-Version": project.version)
+        }
+        tasks.named("processResources") {
+            inputs.property("modVersion", project.version)
+            filesMatching("META-INF/neoforge.mods.toml") {
+                expand(file: [jarVersion: project.version])
+            }
+        }
+    }
+    repositories {
+        mavenCentral()
+        maven { url = uri("https://maven.firstdark.dev/snapshots") }
+    }
+}
+
+tasks.register("buildMod") {
+    group = "build"
+    description = "Builds Recipe Canvas and copies its JAR to output/dev-mods/recipe-canvas."
+    dependsOn(":recipe-canvas:assemble")
+    doLast {
+        def archive = project(":recipe-canvas").tasks.named("jar").get().archiveFile.get().asFile
+        def outputDir = layout.projectDirectory.dir("output/dev-mods/recipe-canvas").asFile
+        copy {
+            from archive
+            into outputDir
+        }
+        logger.lifecycle("Mod artifact: " + new File(outputDir, archive.name))
+    }
+}

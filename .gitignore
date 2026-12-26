@@ -1,0 +1,8 @@
+.gradle/
+build/
+output/
+run/
+build-support/
+*.log
+*.jar
+!gradle/wrapper/gradle-wrapper.jar

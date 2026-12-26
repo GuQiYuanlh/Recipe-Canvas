@@ -1,0 +1,10 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.recipecanvas.kubejs.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["MinecraftServerReloadMixin"],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

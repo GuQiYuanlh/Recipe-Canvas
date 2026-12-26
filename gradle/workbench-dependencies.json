@@ -1,0 +1,455 @@
+[
+  {
+    "file": "adastra-1.21.1-1.16.26-neoforge.jar",
+    "sha256": "b8d1441e284db2e1e8ce5ffe739452633c90725312e476db8d8a0a4b64126856",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://www.curseforge.com/minecraft/mc-mods/ad-astra",
+    "download": "https://cdn.modrinth.com/data/3ufwT9JF/versions/9pnKHdCG/adastra-1.21.1-1.16.26-neoforge.jar"
+  },
+  {
+    "file": "AdvancedAE-1.6.12-1.21.1.jar",
+    "sha256": "a01d9718667ac13899013e91c5b0b7708b9b9db1da9b8e380772dde54bbe8f41",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://github.com/pedroksl/AdvancedAE",
+    "download": "https://cdn.modrinth.com/data/rxYaglEe/versions/ablTMAjP/AdvancedAE-1.6.12-1.21.1.jar"
+  },
+  {
+    "file": "ae2lt-2.1.5.jar",
+    "sha256": "849b6009b905b9ef07294c5955e4d82b0641187b50b8562096439c9f53e92737",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://modrinth.com/mod/ArHeh5Fz/version/phRkpLot",
+    "download": "https://cdn.modrinth.com/data/ArHeh5Fz/versions/phRkpLot/ae2lt-2.1.5.jar"
+  },
+  {
+    "file": "Apotheosis-1.21.1-8.7.0.jar",
+    "sha256": "7309165a2096f441a5b042836616b98ec260e2d8631e85774279dbad3b1982b7",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://www.curseforge.com/minecraft/mc-mods/apotheosis",
+    "download": "https://cdn.modrinth.com/data/rqFWfVlz/versions/wB4eASdJ/Apotheosis-1.21.1-8.7.0.jar"
+  },
+  {
+    "file": "ApothicAttributes-1.21.1-2.10.1.jar",
+    "sha256": "484d52a58ba351d8e41775b351dad80f39a5bb4ed415bca67537a7f27de901ba",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://www.curseforge.com/minecraft/search?page=1&pageSize=20&search=Apothic%20Attributes",
+    "download": "https://mediafilez.forgecdn.net/files/8502/288/ApothicAttributes-1.21.1-2.10.1.jar"
+  },
+  {
+    "file": "ApothicEnchanting-1.21.1-1.6.4.jar",
+    "sha256": "aff9837f45c1c981d47a9e60b780c37a151ef881937faf5f72092895104c8bbb",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://www.curseforge.com/minecraft/search?page=1&pageSize=20&search=Apothic%20Enchanting",
+    "download": "https://cdn.modrinth.com/data/pL8MtgqY/versions/JAQJkLJ1/ApothicEnchanting-1.21.1-1.6.4.jar"
+  },
+  {
+    "file": "ApothicSpawners-1.21.1-1.4.0.jar",
+    "sha256": "f0cbc52ad606997789c36fac94ae651ab7e2e21c841e26a952c64041cad9cdbe",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://www.curseforge.com/minecraft/search?page=1&pageSize=20&search=Apothic%20Spawners",
+    "download": "https://cdn.modrinth.com/data/DfxVkOAO/versions/pWfxcfO2/ApothicSpawners-1.21.1-1.4.0.jar"
+  },
+  {
+    "file": "appliedenergistics2-19.2.20.jar",
+    "sha256": "219cbf2b3e677567d843ddeea568eda75db35dea545b04b7b904c8587c264077",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://modrinth.com/mod/XxWD5pD3/version/7Ac6mXbf",
+    "maven": "maven.modrinth:XxWD5pD3:7Ac6mXbf",
+    "download": "https://cdn.modrinth.com/data/XxWD5pD3/versions/7Ac6mXbf/appliedenergistics2-19.2.20.jar"
+  },
+  {
+    "file": "architectury-13.0.12-neoforge.jar",
+    "sha256": "aa558d884c9d35399bf5471e042d6be30c32e4a1cf0a5d06a4480ad49dba3ac0",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://github.com/shedaniel/architectury",
+    "download": "https://cdn.modrinth.com/data/lhGA9TYQ/versions/xGfBrBzj/architectury-13.0.12-neoforge.jar"
+  },
+  {
+    "file": "ars_nouveau-1.21.1-5.14.0.jar",
+    "sha256": "24cb2ec429f830428fb7d133c6240605431d3ea6dfa0a0e5dc513a0f52b22092",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://github.com/baileyholl/Ars-Nouveau",
+    "download": "https://cdn.modrinth.com/data/TKB6INcv/versions/QdnXYimH/ars_nouveau-1.21.1-5.14.0.jar"
+  },
+  {
+    "file": "Botania-Revived-1.21.1-3.0.9-NeoForge.jar",
+    "sha256": "f7569b0baea5a7537c430dad10b2e11baf57cf547b8adb71ab9f7c77b5498c23",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://www.curseforge.com/minecraft/mc-mods/botania-revived/files/10478168",
+    "download": "https://mediafilez.forgecdn.net/files/10478/168/Botania-Revived-1.21.1-3.0.9-NeoForge.jar"
+  },
+  {
+    "file": "BrandonsCore-1.21.1-3.2.1.309.jar",
+    "sha256": "076b44de51c606e6cdd89694ac0a879fc028d4f0103880ef44f47dbcc69f1d23",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://github.com/Draconic-Inc/BrandonsCore",
+    "download": "https://cdn.modrinth.com/data/iFDWVIFV/versions/56nwe5IX/BrandonsCore-1.21.1-3.2.1.309.jar"
+  },
+  {
+    "file": "CodeChickenLib-1.21.1-4.6.1.537.jar",
+    "sha256": "633b228a4d1d9527737990b52d8dcd81336c25eb06babd6d5b721a85b9e0ff8d",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://modrinth.com/mod/2gq0ALnz/version/up4DHm2y",
+    "download": "https://cdn.modrinth.com/data/2gq0ALnz/versions/up4DHm2y/CodeChickenLib-1.21.1-4.6.1.537.jar"
+  },
+  {
+    "file": "common-storage-lib-neoforge-1.21.1-0.0.10.jar",
+    "sha256": "921bd8d255a65b5e21a5c74aa661d1ea4ed034febcfbb5939da054ce08f9d109",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://modrinth.com/mod/botarium",
+    "download": "https://cdn.modrinth.com/data/RgLrNK7l/versions/SCkdlli6/common-storage-lib-neoforge-1.21.1-0.0.10.jar"
+  },
+  {
+    "file": "Cucumber-1.21.1-8.0.16.jar",
+    "sha256": "371f9551c676b76a39d5580be28f5cfeff364e131ad138fbf7108aeb2712f43f",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://blakesmods.com/cucumber",
+    "download": "https://cdn.modrinth.com/data/Rw1NrDzF/versions/8421rqFF/Cucumber-1.21.1-8.0.16.jar"
+  },
+  {
+    "file": "Draconic-Evolution-1.21.1-3.1.4.633.jar",
+    "sha256": "e89f3a23a5478e35099905d7c08f9f6a2ff70289e964904e91f06a7ceeed39b5",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://www.curseforge.com/minecraft/search?page=1&pageSize=20&search=Draconic%20Evolution",
+    "download": "https://cdn.modrinth.com/data/nBqivi8H/versions/84xwXpNh/Draconic-Evolution-1.21.1-3.1.4.633.jar"
+  },
+  {
+    "file": "enderio-8.2.15-beta.jar",
+    "sha256": "eed860b5b15e7d9923206ed6c48c650dd617d6a329469b78f40f06aab1fe39a4",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://modrinth.com/mod/49ZofO4f/version/Lh2nXYYM",
+    "download": "https://cdn.modrinth.com/data/49ZofO4f/versions/Lh2nXYYM/enderio-8.2.15-beta.jar"
+  },
+  {
+    "file": "ExtendedAE-1.21-2.2.44-neoforge.jar",
+    "sha256": "0dfb55c30f0ac848d804497975b5af4759160d055fb8a0e4aad55077658c4042",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://github.com/GlodBlock/ExtendedAE",
+    "download": "https://mediafilez.forgecdn.net/files/9884/657/ExtendedAE-1.21-2.2.44-neoforge.jar"
+  },
+  {
+    "file": "farmingforblockheads-neoforge-1.21.1-21.1.14.jar",
+    "sha256": "473e1e2fe970df030119f4d1e0214bcf0fd9b1673912c63bf6c5b5a75e65d2de",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://mods.twelveiterations.com/minecraft/farming-for-blockheads",
+    "download": "https://cdn.modrinth.com/data/4WJZr8JU/versions/ljWZyuzV/farmingforblockheads-neoforge-1.21.1-21.1.14.jar"
+  },
+  {
+    "file": "geckolib-neoforge-1.21.1-4.9.6.jar",
+    "sha256": "f1d8bb6beb736d566e1ef5f9cf53ffe32d820668c79ca4599c856c61f4aed9ee",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://www.curseforge.com/minecraft/search?page=1&pageSize=20&search=GeckoLib%204",
+    "download": "https://cdn.modrinth.com/data/8BmcQJ2H/versions/k7D9pAsm/geckolib-neoforge-1.21.1-4.9.6.jar"
+  },
+  {
+    "file": "Glodium-1.21-2.2-neoforge.jar",
+    "sha256": "369e99753df0bdc90a38a8c52df4abb37baf6b18c6ca130af4c7bc75fb160a85",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://github.com/GlodBlock/Glodium",
+    "download": "https://cdn.modrinth.com/data/UhW5uCKw/versions/pfbmdJ3b/Glodium-1.21-2.2-neoforge.jar"
+  },
+  {
+    "file": "industrialforegoing-1.21-3.6.40.jar",
+    "sha256": "cc1295e726fab8bc532e9e0a67c3c81b4d573f942158e723bc814114564f4f66",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://www.curseforge.com/minecraft/search?page=1&pageSize=20&search=Industrial%20Foregoing",
+    "download": "https://cdn.modrinth.com/data/lWxpUd04/versions/6gPw1w5Z/industrialforegoing-1.21-3.6.40.jar"
+  },
+  {
+    "file": "irons_lib-1.21.1-2.5.0.jar",
+    "sha256": "72fb827ccca66cfb7e81298483e6aeb640bd63f79a44ac8a791bced9be5a1085",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://modrinth.com/mod/9nfaJPtX/version/UhUo5Pkj",
+    "download": "https://cdn.modrinth.com/data/9nfaJPtX/versions/UhUo5Pkj/irons_lib-1.21.1-2.5.0.jar"
+  },
+  {
+    "file": "irons_spellbooks-1.21.1-3.16.5.jar",
+    "sha256": "d2b304621019b0a19bbc9e29f497aa94b0448b4a6cc5612e5365ff897867d1af",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://modrinth.com/mod/s4OWxYQQ/version/ZRR0xe46",
+    "download": "https://cdn.modrinth.com/data/s4OWxYQQ/versions/ZRR0xe46/irons_spellbooks-1.21.1-3.16.5.jar"
+  },
+  {
+    "file": "jdte-1.0.0.0.jar",
+    "sha256": "323e53bb7cfa677f724f4758970a4c96708290e20ed3a2401062189d2bff9ef9",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://www.curseforge.com/minecraft/mc-mods/jdte/files/10506564",
+    "download": "https://mediafilez.forgecdn.net/files/10506/564/jdte-1.0.0.0.jar"
+  },
+  {
+    "file": "jei-1.21.1-neoforge-19.76.1.484.jar",
+    "sha256": "792672a26e6f301916d2e234ca90311a3d9bc4ca2681fb2e4b967b07a97f0554",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://modrinth.com/mod/u6dRKJwZ/version/Eynzc0hl",
+    "maven": "maven.modrinth:u6dRKJwZ:Eynzc0hl",
+    "download": "https://cdn.modrinth.com/data/u6dRKJwZ/versions/Eynzc0hl/jei-1.21.1-neoforge-19.76.1.484.jar"
+  },
+  {
+    "file": "justdirethings-1.5.7.jar",
+    "sha256": "6e5f7dd7091cc271fee66b0df62bde2250e8b52397b51dd911f79c088eb22d2f",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://www.curseforge.com/minecraft/search?page=1&pageSize=20&search=Just%20Dire%20Things",
+    "download": "https://mediafilez.forgecdn.net/files/7463/40/justdirethings-1.5.7.jar"
+  },
+  {
+    "file": "kotlinforforge-5.13.0-all.jar",
+    "sha256": "1aa52c3e992d8ee4d1b9e9bdb0c62bf7ad03845195136d63f312ade6f30809de",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://www.curseforge.com/minecraft/search?page=1&pageSize=20&search=kotlinforforge",
+    "download": "https://cdn.modrinth.com/data/ordsPcFz/versions/9ZlVvei8/kotlinforforge-5.13.0-all.jar"
+  },
+  {
+    "file": "kubejs-neoforge-2101.7.2-build.381.jar",
+    "sha256": "e4539156a6e93badf140d050306d2b4d7975037541b3c51f746cf78bf6fe14a2",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://kubejs.com/",
+    "download": "https://mediafilez.forgecdn.net/files/9396/59/kubejs-neoforge-2101.7.2-build.381.jar"
+  },
+  {
+    "file": "L_Ender's Cataclysm 1.21.1-3.33.jar",
+    "sha256": "371956d0c2e3b56729ee93b955e936875d210e372fe734cdb74326d89ef79875",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://www.curseforge.com/minecraft/search?page=1&pageSize=20&search=L_Ender%27s%20Cataclysm%201.21.1",
+    "download": "https://cdn.modrinth.com/data/46KJle7n/versions/PsPYpoCC/L_Ender%27s%20Cataclysm%201.21.1-3.33.jar"
+  },
+  {
+    "file": "ldlib2-neoforge-1.21.1-2.2.52-all.jar",
+    "sha256": "44443a6c711ecd0ee027f6ab500dd06823a66c9e297908b2fcd58617bbb2017f",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://modrinth.com/mod/B1CBVXHX/version/KAvbtdoP",
+    "maven": "maven.modrinth:B1CBVXHX:KAvbtdoP",
+    "download": "https://cdn.modrinth.com/data/B1CBVXHX/versions/KAvbtdoP/ldlib2-neoforge-1.21.1-2.2.52-all.jar"
+  },
+  {
+    "file": "LibX-1.21.1-6.0.15.jar",
+    "sha256": "6c59bac8fc46f5a7c3cede7f4371ef28c25ef08ac1c32b7f97d64e0bb18e19ac",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://github.com/ModdingX/LibX",
+    "download": "https://cdn.modrinth.com/data/qEH6GYul/versions/ADxNEmse/LibX-1.21.1-6.0.15.jar"
+  },
+  {
+    "file": "lionfishapi-3.1.jar",
+    "sha256": "aeebf0692650afbbc78259c0d4e3d5b7edf037707e8ae5d56045066d83a19cf6",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://www.curseforge.com/minecraft/search?page=1&pageSize=20&search=lionfishapi",
+    "download": "https://cdn.modrinth.com/data/FoVacERa/versions/fTRMVgyZ/lionfishapi-3.1.jar"
+  },
+  {
+    "file": "Mekanism-1.21.1-10.7.20.86.jar",
+    "sha256": "b0d02064d44af822a25df3c95a9bef976ce31594f1cbc030e8e923dbaf544af0",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://modrinth.com/mod/Ce6I4WUE/version/FySlQ9qE",
+    "download": "https://cdn.modrinth.com/data/Ce6I4WUE/versions/FySlQ9qE/Mekanism-1.21.1-10.7.20.86.jar"
+  },
+  {
+    "file": "mezz_config-1.21.1-neoforge-0.7.6-standalone.jar",
+    "sha256": "f84cc83e968e7b7afd024eff0d2281249a81c0d7940554f3499188648f92d5b5",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://modrinth.com/mod/7tEfOcA7/version/SRjy4ICI",
+    "download": "https://cdn.modrinth.com/data/7tEfOcA7/versions/SRjy4ICI/mezz_config-1.21.1-neoforge-0.7.6-standalone.jar"
+  },
+  {
+    "file": "mmcr-neoforge-mc1.21.1-0.2.8.jar",
+    "sha256": "031e4f7bdec219913888d4d56264ada0c510c13f01d7fca77d4ddb4d687b0b20",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://modrinth.com/mod/modular-machinery-community-refoxed/version/nnnHDUdK",
+    "download": "https://cdn.modrinth.com/data/bUctkb7B/versions/nnnHDUdK/mmcr-neoforge-mc1.21.1-0.2.8.jar"
+  },
+  {
+    "file": "MysticalAgriculture-1.21.1-8.0.30.jar",
+    "sha256": "9dc63aa9564a348258d32b52b8c617f5d639e7983b71a41609ca1a0290cb48b3",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://modrinth.com/mod/C95ReXie/version/5ujEK1jL",
+    "download": "https://cdn.modrinth.com/data/C95ReXie/versions/5ujEK1jL/MysticalAgriculture-1.21.1-8.0.30.jar"
+  },
+  {
+    "file": "neoecoae-21.3.2.jar",
+    "sha256": "8229c22729a36016f7b365cd1f76e702cc093d3a819106b1af749df123c167b9",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://modrinth.com/mod/udZtKfzP/version/aHBiozVI",
+    "download": "https://cdn.modrinth.com/data/udZtKfzP/versions/aHBiozVI/neoecoae-21.3.2.jar"
+  },
+  {
+    "file": "omnisequence-transfinite-21.3.1.3.jar",
+    "sha256": "d0e93e824d352d15506c3fbb44700264d16e21c831fdfc30bf99a0c073b0fa05",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://www.curseforge.com/minecraft/mc-mods/omnisequence-transfinite/files/10437731",
+    "download": "https://mediafilez.forgecdn.net/files/10437/731/omnisequence-transfinite-21.3.1.3.jar"
+  },
+  {
+    "file": "oritech-neoforge-1.21.1-1.2.14.jar",
+    "sha256": "7bc5ebfaea9217d445e5a65f9a784795dab0fdf4441d08f3381cbc26e6cd9c8b",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://github.com/Rearth/Oritech",
+    "download": "https://cdn.modrinth.com/data/4sYI62kA/versions/tFKESmg1/oritech-neoforge-1.21.1-1.2.14.jar"
+  },
+  {
+    "file": "owo-lib-neoforge-0.12.15.6-beta.1+1.21.jar",
+    "sha256": "5fc306ad3d42e1dc26812f2df856e7c232376405caab6af4f5aaffe89cd2b256",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://www.curseforge.com/minecraft/search?page=1&pageSize=20&search=o%CF%89o",
+    "download": "https://cdn.modrinth.com/data/ccKDOlHs/versions/wbdHEItB/owo-lib-neoforge-0.12.15.6-beta.1%2B1.21.jar"
+  },
+  {
+    "file": "Placebo-1.21.1-9.9.4.jar",
+    "sha256": "d8952c019d6e54befe37155bc9876985ec57bf73dd33872115c7a65ac6bceba0",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://www.curseforge.com/minecraft/search?page=1&pageSize=20&search=Placebo",
+    "download": "https://cdn.modrinth.com/data/tCkE8p2N/versions/B5zbSVlT/Placebo-1.21.1-9.9.4.jar"
+  },
+  {
+    "file": "player-animation-lib-forge-2.0.4+1.21.1.jar",
+    "sha256": "dbe5de45f5cd60c0e5e47af14e6d564534a98456e973cf670cb881f6938eee92",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://github.com/KosmX/minecraftPlayerAnimator",
+    "download": "https://cdn.modrinth.com/data/gedNE4y2/versions/HJZB6bmA/player-animation-lib-forge-2.0.4%2B1.21.1.jar"
+  },
+  {
+    "file": "Powah-6.2.10.jar",
+    "sha256": "0e604a7356111c1dd44a00ea42fc1aa960d9faeb978261349df1138fcee4d0b4",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://www.curseforge.com/minecraft/mc-mods/powah-rearchitected",
+    "download": "https://cdn.modrinth.com/data/KZO4S4DO/versions/1prWLuga/Powah-6.2.10.jar"
+  },
+  {
+    "file": "productivebees-1.21.1-13.14.0.jar",
+    "sha256": "2a7ecbcebb8bb91eca141261addfcdbc112f0be160b618ed47960c3b20ff0bf4",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://www.curseforge.com/minecraft/search?page=1&pageSize=20&search=Productive%20Bees",
+    "download": "https://mediafilez.forgecdn.net/files/8987/967/productivebees-1.21.1-13.14.0.jar"
+  },
+  {
+    "file": "Re-Avaritia-neoforge-1.21.1-1.4.4-release.jar",
+    "sha256": "21401ed75d9811ef92f6f06d397eff7bcf1ccc4807fe787ecbf0d3c6a6ffd693",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://www.curseforge.com/minecraft/mc-mods/re-avaritia",
+    "download": "https://cdn.modrinth.com/data/QeB3NRC5/versions/RN6Eu9Y3/Re-Avaritia-neoforge-1.21.1-1.4.4-release.jar"
+  },
+  {
+    "file": "resourcefullib-neoforge-1.21-3.0.12.jar",
+    "sha256": "5e36f2c69de008dc5795f730c84ab767688f15c810944b585485349a0c911261",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://github.com/Team-Resourceful/ResourcefulLib/issues/new/choose",
+    "download": "https://cdn.modrinth.com/data/G1hIVOrD/versions/x99nCLTm/resourcefullib-neoforge-1.21-3.0.12.jar"
+  },
+  {
+    "file": "rhino-2101.2.8-build.91.jar",
+    "sha256": "1d53d962aa4dac54bcbb4f998c1845980cf194318f1d6b1580ea6ac15cce5ef3",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://github.com/KubeJS-Mods/Rhino",
+    "download": "https://cdn.modrinth.com/data/sk9knFPE/versions/SqkDvOLG/rhino-2101.2.8-build.91.jar"
+  },
+  {
+    "file": "titanium-1.21-4.0.57.jar",
+    "sha256": "8a0ef19c0e1aac80dc7628f60e8fa699fd859ef04e7e9e7890d66bb078a50a6c",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://www.curseforge.com/minecraft/search?page=1&pageSize=20&search=Titanium",
+    "download": "https://cdn.modrinth.com/data/1Ro7m06l/versions/fsFYHbBa/titanium-1.21-4.0.57.jar"
+  },
+  {
+    "file": "touhoulittlemaid-1.5.3-neoforge+mc1.21.1.jar",
+    "sha256": "f6db04195820c8508704277ea76d63723804ff236a7b780369ba59ebe5cd9c27",
+    "modules": [
+      "workbench"
+    ],
+    "source": "https://discord.gg/re4xQtb",
+    "download": "https://cdn.modrinth.com/data/R0bDWFAW/versions/tXG1TkGx/touhoulittlemaid-1.5.3-neoforge%2Bmc1.21.1.jar"
+  }
+]

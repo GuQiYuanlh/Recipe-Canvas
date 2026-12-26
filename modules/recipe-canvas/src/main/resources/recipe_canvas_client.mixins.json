@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "dev.recipecanvas.recipe.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "WorkbenchDialogMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.recipecanvas.mmcr.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["MmcrStageMachineMixin", "MmcrControllerItemNameMixin"],
+  "client": ["StructurePreviewPanelAccessor", "StructurePreviewWidgetAccessor", "StructurePreviewSchemaAccessor", "WorkbenchStructurePreviewMixin"],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "overwrites": {
+    "requireAnnotations": true
+  }
+}

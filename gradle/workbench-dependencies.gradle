@@ -1,0 +1,59 @@
+import groovy.json.JsonSlurper
+import java.security.MessageDigest
+
+def lockedInputs = new JsonSlurper().parse(rootProject.file("gradle/workbench-dependencies.json"))
+def localDirectory = providers.gradleProperty("workbench.dependenciesDir")
+    .orElse(providers.gradleProperty("workbench.modsDir"))
+    .orElse(providers.environmentVariable("MINECRAFT_MODS_DIR"))
+def secondaryDirectory = providers.gradleProperty("workbench.additionalModsDir")
+    .orElse(providers.environmentVariable("WORKBENCH_ADDITIONAL_MODS_DIR"))
+
+def normalizedName = { File file -> file.name.replaceFirst(/^\[[^\]]+\]\s+/, "") }
+def fileDigest = { File file ->
+    def digest = MessageDigest.getInstance("SHA-256")
+    file.withInputStream { stream ->
+        byte[] buffer = new byte[65536]
+        for (int count = stream.read(buffer); count != -1; count = stream.read(buffer)) {
+            digest.update(buffer, 0, count)
+        }
+    }
+    digest.digest().encodeHex().toString()
+}
+
+repositories {
+    maven {
+        url = uri("https://api.modrinth.com/maven")
+        content { includeGroup("maven.modrinth") }
+    }
+}
+
+ext.workbenchDependencies = { String module, String prefix = "" ->
+    providers.provider {
+        def directories = [localDirectory.orNull, secondaryDirectory.orNull].findAll { it }
+            .collect { rootProject.file(it) }
+        directories.add(rootProject.file("build-support/workbench-mods"))
+        def filesByName = directories.collectMany { File directory ->
+            directory.listFiles()?.findAll { it.isFile() } ?: []
+        }.groupBy(normalizedName)
+        def inputs = lockedInputs.findAll { it.modules.contains(module) && it.file.startsWith(prefix) }
+        inputs.collect { input ->
+            def candidates = filesByName[input.file] ?: []
+            def local = candidates.find { fileDigest(it) == input.sha256 }
+            if (local == null && candidates.isEmpty() && input.maven) {
+                def coordinate = configurations.detachedConfiguration(dependencies.create(input.maven))
+                coordinate.transitive = false
+                def downloaded = coordinate.singleFile
+                if (fileDigest(downloaded) != input.sha256) {
+                    throw new GradleException("SHA-256 mismatch for ${input.maven}; expected ${input.sha256}")
+                }
+                local = downloaded
+            }
+            if (local == null) {
+                def reason = candidates.isEmpty() ? "Missing" : "SHA-256 mismatch for"
+                throw new GradleException("${reason} ${input.file} (SHA-256 ${input.sha256}). " +
+                    "Get the pinned file from ${input.source} and place it in -Pworkbench.dependenciesDir.")
+            }
+            local
+        }
+    }
+}

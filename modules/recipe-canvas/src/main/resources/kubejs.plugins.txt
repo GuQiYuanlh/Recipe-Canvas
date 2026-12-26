@@ -1,0 +1,1 @@
+dev.recipecanvas.kubejs.WorkbenchKubePlugin
